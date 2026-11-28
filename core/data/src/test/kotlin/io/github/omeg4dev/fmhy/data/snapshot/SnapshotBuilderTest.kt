@@ -1,5 +1,6 @@
 package io.github.omeg4dev.fmhy.data.snapshot
 
+import io.github.omeg4dev.fmhy.data.DATASET_SCHEMA
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.io.File
 import java.util.zip.GZIPInputStream
@@ -86,11 +87,11 @@ class SnapshotBuilderTest {
 
         val conn = BundledSQLiteDriver().open(decompressedDb.absolutePath)
         try {
-            // Check PRAGMA user_version = 5
+            // Check PRAGMA user_version = DATASET_SCHEMA
             conn.prepare("PRAGMA user_version").use { stmt ->
                 assertTrue(stmt.step())
                 val userVersion = stmt.getLong(0)
-                assertEquals(5L, userVersion)
+                assertEquals(DATASET_SCHEMA.toLong(), userVersion)
             }
 
             // Check site_lists has entries

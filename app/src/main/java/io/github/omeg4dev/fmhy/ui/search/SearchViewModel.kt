@@ -108,11 +108,13 @@ class SearchViewModel(
 
     private val exactMode = settingsRepository.homePrefs.map { it.searchExact }.distinctUntilChanged()
 
-    private data class SearchParams(val query: String, val exact: Boolean, val datasetVersion: Long)
+    private val semanticMode = settingsRepository.homePrefs.map { it.searchSemantic }.distinctUntilChanged()
+
+    private data class SearchParams(val query: String, val exact: Boolean, val semantic: Boolean, val datasetVersion: Long)
 
     // The dataset version is part of the key: a query typed before the dataset arrived or while a sync rewrote
     // it must run again against the new data instead of staying on its empty result.
-    private val searchParams = combine(query, exactMode, store.changes) { q, exact, version -> SearchParams(q, exact, version) }
+    private val searchParams = combine(query, exactMode, semanticMode, store.changes) { q, exact, semantic, version -> SearchParams(q, exact, semantic, version) }
         .debounce(40L)
         .distinctUntilChanged()
 
@@ -143,6 +145,7 @@ class SearchViewModel(
                 sectionFilter = emptySet(),
                 limit = 200,
                 mode = if (params.exact) MatchMode.EXACT else MatchMode.FUZZY,
+                useSemantic = params.semantic,
             )
         }
         val suggestion = if (results != null && results.total == 0 && results.categories.isEmpty() && effectiveQuery.isNotBlank()) {

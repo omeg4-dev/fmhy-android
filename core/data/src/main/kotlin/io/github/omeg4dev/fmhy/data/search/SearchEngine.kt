@@ -7,14 +7,22 @@ import io.github.omeg4dev.fmhy.data.model.Heading
 import io.github.omeg4dev.fmhy.data.model.Link
 import io.github.omeg4dev.fmhy.data.model.Section
 import io.github.omeg4dev.fmhy.data.model.Tier
+import io.github.omeg4dev.fmhy.data.search.embed.SemanticSearch
 import java.text.Normalizer
 import kotlinx.serialization.json.Json
 
-open class SearchEngine(private val store: DatasetStore) {
+open class SearchEngine(
+    private val store: DatasetStore,
+    /** Meaning-based ranking fused with the keyword results; null keeps search keyword-only. */
+    private val semantic: SemanticSearch? = null,
+) {
 
     private companion object {
         /** Categories computed per search; the UI shows the best few and expands the rest on demand. */
         const val CATEGORY_LIMIT = 50
+
+        /** Reciprocal-rank-fusion damping, as in FMHYX. */
+        const val RRF_K = 60
 
         val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
     }
@@ -26,13 +34,15 @@ open class SearchEngine(private val store: DatasetStore) {
         sectionFilter: Set<String> = emptySet(),
         limit: Int = 200,
         mode: MatchMode = MatchMode.FUZZY,
-    ): SearchResults = search(QueryParser.parse(query), sectionFilter, limit, mode)
+        useSemantic: Boolean = true,
+    ): SearchResults = search(QueryParser.parse(query), sectionFilter, limit, mode, useSemantic)
 
     open suspend fun search(
         query: Query,
         sectionFilter: Set<String> = emptySet(),
         limit: Int = 200,
         mode: MatchMode = MatchMode.FUZZY,
+        useSemantic: Boolean = true,
     ): SearchResults {
         val startTime = System.currentTimeMillis()
 
@@ -67,7 +77,12 @@ open class SearchEngine(private val store: DatasetStore) {
         }
 
         val allHits = if (hasPositiveTerms) {
-            searchFts(query, effectiveSections, limit, mode)
+            val keywordHits = searchFts(query, effectiveSections, limit, mode)
+            if (semantic != null && useSemantic && mode == MatchMode.FUZZY) {
+                fuseSemantic(semantic, query, keywordHits, effectiveSections, limit)
+            } else {
+                keywordHits
+            }
         } else {
             searchPlain(query, effectiveSections, limit)
         }
@@ -255,6 +270,104 @@ open class SearchEngine(private val store: DatasetStore) {
             hostIndexFor()
         } catch (_: Exception) {
         }
+        semantic?.warmUp()
+    }
+
+    /**
+     * Reciprocal-rank fusion of keyword and semantic rankings, weighted like FMHYX: one word is a name
+     * lookup, so keywords lead; longer phrases describe intent, so meaning leads. Semantic candidates
+     * pass the same operator filters as keyword hits; ones keywords missed come back as [SearchHit.related].
+     */
+    private suspend fun fuseSemantic(
+        semantic: SemanticSearch,
+        query: Query,
+        keywordHits: List<SearchHit>,
+        effectiveSections: Set<String>,
+        limit: Int,
+    ): List<SearchHit> {
+        val text = (query.phrases + query.words).joinToString(" ")
+        val ranked = semantic.rank(text)
+        if (ranked.isEmpty()) return keywordHits
+        val words = text.splitWords().size
+        val keywordWeight = if (words <= 1) 1.4 else if (words == 2) 1.0 else 0.8
+        val semanticWeight = if (words <= 1) 0.5 else if (words == 2) 1.0 else 1.3
+
+        val scores = HashMap<Int, Double>()
+        val hits = HashMap<Int, SearchHit>()
+        keywordHits.forEachIndexed { rank, hit ->
+            scores[hit.entry.num] = keywordWeight / (RRF_K + rank)
+            hits[hit.entry.num] = hit
+        }
+        val allowed = filteredEntries(ranked.map { it.first }, query, effectiveSections)
+        val highlight = query.words + query.phrases
+        var rank = 0
+        for ((num, _) in ranked) {
+            val entry = allowed[num] ?: continue
+            scores[num] = (scores[num] ?: 0.0) + semanticWeight / (RRF_K + rank++)
+            hits.getOrPut(num) {
+                SearchHit(entry, markWords(entry.name, highlight), markWords(entry.description, highlight), related = true)
+            }
+        }
+        return scores.entries.sortedByDescending { it.value }.take(limit).map { hits.getValue(it.key) }
+    }
+
+    /** The entries among [nums] that pass the query's operator filters and section scope. */
+    private suspend fun filteredEntries(nums: List<Int>, query: Query, effectiveSections: Set<String>): Map<Int, Entry> {
+        if (nums.isEmpty()) return emptyMap()
+        val params = mutableListOf<Any>()
+        val conditions = filterConditions(query, effectiveSections, params)
+        conditions.add("e.num IN (${nums.joinToString(",") { "?" }})")
+        nums.forEach { params.add(it.toLong()) }
+        val sql = """
+            SELECT
+                e.num, e.id, e.section_id, e.heading_id, e.ord, e.name, e.url, e.original_url,
+                e.description, e.tags, e.heading_path, e.tier, e.kind, e.line, e.is_inline_more, e.is_base64,
+                e.mirrors, e.extra_links, e.first_seen, e.last_changed, e.starred_at
+            FROM entries e
+            WHERE ${conditions.joinToString(" AND ")}
+        """.trimIndent()
+        val out = HashMap<Int, Entry>()
+        store.withConnection { conn ->
+            conn.prepare(sql).use { stmt ->
+                bindAll(stmt, params)
+                while (stmt.step()) readEntry(stmt).let { out[it.num] = it }
+            }
+        }
+        return out
+    }
+
+    private fun bindAll(stmt: androidx.sqlite.SQLiteStatement, params: List<Any>, from: Int = 1): Int {
+        var idx = from
+        for (p in params) {
+            when (p) {
+                is String -> stmt.bindText(idx++, p)
+                is Long -> stmt.bindLong(idx++, p)
+                is Int -> stmt.bindLong(idx++, p.toLong())
+            }
+        }
+        return idx
+    }
+
+    /** WHERE terms for the operators (is:, site:, in:, -exclude) shared by plain and semantic lookups. */
+    private fun filterConditions(query: Query, effectiveSections: Set<String>, params: MutableList<Any>): MutableList<String> {
+        val conditions = mutableListOf<String>()
+        if (query.isStarred) conditions.add("e.tier >= 1")
+        if (query.isTop) conditions.add("e.tier = 2")
+        if (query.isB64) conditions.add("e.is_base64 = 1")
+        if (query.site != null) {
+            conditions.add("(e.url LIKE '%://' || ? || '/%' OR e.url LIKE '%://' || ? OR e.url LIKE '%.' || ? || '/%' OR e.url LIKE '%.' || ?)")
+            repeat(4) { params.add(query.site) }
+        }
+        if (effectiveSections.isNotEmpty()) {
+            conditions.add("e.section_id IN (${effectiveSections.joinToString(",") { "?" }})")
+            effectiveSections.forEach { params.add(it) }
+        }
+        for (ex in query.excludes) {
+            conditions.add("(e.name NOT LIKE '%' || ? || '%' AND e.description NOT LIKE '%' || ? || '%')")
+            params.add(ex)
+            params.add(ex)
+        }
+        return conditions
     }
 
     private var hostIndexVersion: Long? = null
@@ -591,31 +704,8 @@ open class SearchEngine(private val store: DatasetStore) {
         effectiveSections: Set<String>,
         limit: Int,
     ): List<SearchHit> {
-        val conditions = mutableListOf<String>()
         val params = mutableListOf<Any>()
-
-        if (query.isStarred) conditions.add("e.tier >= 1")
-        if (query.isTop) conditions.add("e.tier = 2")
-        if (query.isB64) conditions.add("e.is_base64 = 1")
-        if (query.site != null) {
-            conditions.add("(e.url LIKE '%://' || ? || '/%' OR e.url LIKE '%://' || ? OR e.url LIKE '%.' || ? || '/%' OR e.url LIKE '%.' || ?)")
-            params.add(query.site)
-            params.add(query.site)
-            params.add(query.site)
-            params.add(query.site)
-        }
-        if (effectiveSections.isNotEmpty()) {
-            val placeholders = effectiveSections.joinToString(",") { "?" }
-            conditions.add("e.section_id IN ($placeholders)")
-            effectiveSections.forEach { params.add(it) }
-        }
-        if (query.excludes.isNotEmpty()) {
-            for (ex in query.excludes) {
-                conditions.add("(e.name NOT LIKE '%' || ? || '%' AND e.description NOT LIKE '%' || ? || '%')")
-                params.add(ex)
-                params.add(ex)
-            }
-        }
+        val conditions = filterConditions(query, effectiveSections, params)
 
         val whereClause = if (conditions.isNotEmpty()) "WHERE " + conditions.joinToString(" AND ") else ""
         val sql = """

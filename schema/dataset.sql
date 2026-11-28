@@ -3,7 +3,7 @@
 -- The app opens it with androidx.sqlite BundledSQLiteDriver (not Room) and applies deltas to it.
 -- Timestamps are unix seconds (UTC). Booleans are 0/1. JSON columns hold compact JSON arrays.
 
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 
 -- key/value: schema ('5'), version (monotonic int as text), created (unix), source_commit (fmhy/edit sha),
 -- history_start (unix ts of the oldest fmhy/edit commit; entries older than that have first_seen = it)
@@ -61,6 +61,15 @@ CREATE TABLE entries (
 );
 CREATE INDEX entries_section ON entries(section_id, ord);
 CREATE INDEX entries_first_seen ON entries(first_seen DESC);
+
+-- Semantic search: bge-small-en-v1.5 sentence vector of "name. description. heading path" per entry,
+-- int8 with a per-vector scale (value ≈ byte * scale). text_hash detects entries whose text changed.
+CREATE TABLE entry_vectors (
+    num        INTEGER PRIMARY KEY,   -- entries.num
+    text_hash  INTEGER NOT NULL,
+    scale      REAL NOT NULL,
+    vec        BLOB NOT NULL          -- 384 signed bytes
+);
 
 -- "**Note** - …" lines and > blockquotes, rendered as callouts
 CREATE TABLE notes (

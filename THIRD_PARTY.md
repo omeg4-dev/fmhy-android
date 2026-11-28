@@ -28,3 +28,9 @@ Ported from [FMHY-SafeGuard](https://github.com/fmhy/FMHY-SafeGuard) (`src/js/ca
 ## Scriptlets (`app/src/main/assets/scriptlets/*`)
 Ported from [uBlock Origin](https://github.com/gorhill/uBlock) (`src/js/resources/*`), GPL-3.0.
 
+
+## Semantic search model (GitHub build: `assets/embed/model.onnx`, `vocab.txt`)
+[BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5), MIT, int8-quantized ONNX export from
+[Xenova/bge-small-en-v1.5](https://huggingface.co/Xenova/bge-small-en-v1.5). Fetched and checksum-verified at build
+time by `:core:data:fetchEmbedModel`; not stored in the repository. Run with
+[ONNX Runtime](https://github.com/microsoft/onnxruntime), MIT.

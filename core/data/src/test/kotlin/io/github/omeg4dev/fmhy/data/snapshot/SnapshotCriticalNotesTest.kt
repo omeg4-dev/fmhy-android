@@ -1,5 +1,6 @@
 package io.github.omeg4dev.fmhy.data.snapshot
 
+import io.github.omeg4dev.fmhy.data.DATASET_SCHEMA
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.io.File
 import java.util.zip.GZIPInputStream
@@ -93,16 +94,16 @@ class SnapshotCriticalNotesTest {
 
         val conn = BundledSQLiteDriver().open(decompressedDb.absolutePath)
         try {
-            // Check meta.schema == "5"
+            // Check meta.schema == DATASET_SCHEMA
             conn.prepare("SELECT value FROM meta WHERE key = 'schema'").use { stmt ->
                 assertTrue(stmt.step())
-                assertEquals("5", stmt.getText(0))
+                assertEquals(DATASET_SCHEMA.toString(), stmt.getText(0))
             }
 
-            // Check PRAGMA user_version = 5
+            // Check PRAGMA user_version = DATASET_SCHEMA
             conn.prepare("PRAGMA user_version").use { stmt ->
                 assertTrue(stmt.step())
-                assertEquals(5L, stmt.getLong(0))
+                assertEquals(DATASET_SCHEMA.toLong(), stmt.getLong(0))
             }
 
             // Check 3 critical rows

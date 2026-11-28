@@ -11,11 +11,15 @@ import io.github.omeg4dev.fmhy.data.parse.FmhyParser
 import io.github.omeg4dev.fmhy.data.parse.Sections
 import io.github.omeg4dev.fmhy.data.parse.SiteLists
 import io.github.omeg4dev.fmhy.data.parse.UnsafeList
+import io.github.omeg4dev.fmhy.data.search.embed.EntryVectors
+import io.github.omeg4dev.fmhy.data.search.embed.OnnxEmbedder
+import io.github.omeg4dev.fmhy.data.search.embed.TextEmbedder
 import io.github.omeg4dev.fmhy.data.sync.FileState
 import io.github.omeg4dev.fmhy.data.sync.SyncState
 import java.io.File
 import java.io.OutputStream
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.zip.Deflater
 import java.util.zip.GZIPOutputStream
 import kotlinx.serialization.encodeToString
@@ -39,6 +43,8 @@ object SnapshotBuilder {
         var fmhySitesFile: File? = null
         var outDir: File? = null
         var historyFile: File? = null
+        var embedModel: File? = null
+        var embedVocab: File? = null
 
         var i = 0
         while (i < args.size) {
@@ -52,6 +58,8 @@ object SnapshotBuilder {
                 "--fmhy-sites" -> fmhySitesFile = File(args[++i])
                 "--out" -> outDir = File(args[++i])
                 "--history" -> historyFile = File(args[++i])
+                "--embed-model" -> embedModel = File(args[++i])
+                "--embed-vocab" -> embedVocab = File(args[++i])
                 else -> error("Unknown argument: ${args[i]}")
             }
             i++
@@ -62,6 +70,7 @@ object SnapshotBuilder {
         checkNotNull(unsafeFile) { "Missing --unsafe argument" }
         checkNotNull(reasonsFile) { "Missing --reasons argument" }
         checkNotNull(outDir) { "Missing --out argument" }
+        check((embedModel == null) == (embedVocab == null)) { "--embed-model and --embed-vocab go together" }
 
         val startNano = System.nanoTime()
         build(
@@ -74,6 +83,10 @@ object SnapshotBuilder {
             sitelistPlusFile = sitelistPlusFile,
             fmhySitesFile = fmhySitesFile,
             historyFile = historyFile,
+            embedder = embedModel?.let { model ->
+                check(model.exists()) { "embedding model not found at: ${model.absolutePath}" }
+                OnnxEmbedder(model.readBytes(), checkNotNull(embedVocab).readLines(), threads = Runtime.getRuntime().availableProcessors())
+            },
         )
         val elapsedSec = (System.nanoTime() - startNano) / 1_000_000_000.0
         println("Completed in %.2f s".format(elapsedSec))
@@ -90,6 +103,8 @@ object SnapshotBuilder {
         fmhySitesFile: File? = null,
         /** Pipeline `history.sqlite` (table `change_log`); its recent rows seed What's New. */
         historyFile: File? = null,
+        /** Fills `entry_vectors` for semantic search; null leaves the table empty. */
+        embedder: TextEmbedder? = null,
         nowSec: Long = System.currentTimeMillis() / 1000L,
     ) {
         val transformerDir = File(docsDir, ".vitepress/transformer")
@@ -340,6 +355,12 @@ object SnapshotBuilder {
             if (historyFile != null) {
                 val n = importHistory(conn, historyFile, since = now - HISTORY_DAYS * 86_400L)
                 println("SnapshotBuilder: $n history rows")
+            }
+
+            if (embedder != null) {
+                val start = System.nanoTime()
+                val n = EntryVectors.indexAll(conn, embedder) { println("SnapshotBuilder: $it") }
+                println("SnapshotBuilder: $n entry vectors in %.1f s".format(Locale.ROOT, (System.nanoTime() - start) / 1e9))
             }
 
             // 6. Insert meta

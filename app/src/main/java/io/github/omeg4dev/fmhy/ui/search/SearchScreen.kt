@@ -611,6 +611,8 @@ fun SearchScreen(
                                                     onShowSnackbar = onShowSnackbar,
                                                     footer = if (hit.extraLabel != null && hit.extraHl != null) {
                                                         { MatchLine(hit) }
+                                                    } else if (hit.related) {
+                                                        { RelatedLine() }
                                                     } else {
                                                         null
                                                     },
@@ -942,6 +944,18 @@ private fun PathStrip(breadcrumb: String, onClick: () -> Unit) {
             softWrap = false,
         )
     }
+}
+
+/** Under a result that semantic search found without any of the query's words. */
+@Composable
+private fun RelatedLine() {
+    Text(
+        text = "Related",
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+    )
 }
 
 /** "in link: github.com/..." under a result whose match is in a column the row does not show. */

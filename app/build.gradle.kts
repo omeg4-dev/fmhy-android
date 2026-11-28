@@ -28,6 +28,7 @@ android {
             buildConfigField("boolean", "UPDATER_ENABLED", "true")
             buildConfigField("boolean", "NSFW_LINK_ENABLED", "true")
             buildConfigField("boolean", "FMHYX_ENABLED", "true")
+            buildConfigField("boolean", "SEMANTIC_SEARCH_ENABLED", "true")
         }
         create("fdroid") {
             dimension = "store"
@@ -35,8 +36,11 @@ android {
             // F-Droid's inclusion policy requires apps to be suitable for all ages.
             buildConfigField("boolean", "NSFW_LINK_ENABLED", "false")
             buildConfigField("boolean", "FMHYX_ENABLED", "false")
+            // ONNX Runtime ships as a prebuilt native library, which F-Droid does not accept.
+            buildConfigField("boolean", "SEMANTIC_SEARCH_ENABLED", "false")
         }
     }
+
 
     // Release key lives outside the repo; without it (e.g. on F-Droid's build server) release builds are unsigned.
     val keystoreProps = file(
@@ -153,6 +157,7 @@ dependencies {
   androidTestImplementation(libs.androidx.test.espresso.core)
 
   implementation(project(":core:data"))
+  "githubImplementation"(libs.onnxruntime.android)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.lifecycle.process)
   implementation(libs.androidx.datastore.preferences)
@@ -169,4 +174,15 @@ dependencies {
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+}
+
+// bge-small-en-v1.5 for semantic search, fetched by :core:data:fetchEmbedModel into assets/embed/.
+androidComponents {
+  onVariants(selector().withFlavor("store" to "github")) { variant ->
+    variant.sources.assets?.addStaticSourceDirectory(rootProject.file(".cache/embed-assets").path)
+  }
+}
+
+tasks.matching { it.name.startsWith("preGithub") && it.name.endsWith("Build") }.configureEach {
+  dependsOn(":core:data:fetchEmbedModel")
 }

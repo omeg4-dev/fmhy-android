@@ -151,6 +151,13 @@ object SettingsCatalog {
         description = "The site itself, or its section in Browse",
         keywords = listOf("tap", "search", "result", "section", "open", "site", "gesture", "jump", "browse"),
     )
+    val listsSemanticSearch = SettingEntry(
+        id = "lists.semantic_search",
+        page = SettingsPage.LISTS,
+        title = "Search by meaning",
+        description = "Also show related sites that don't contain your words",
+        keywords = listOf("semantic", "meaning", "related", "search", "smart", "ai", "similar"),
+    )
     val listsSwapTapAndHold = SettingEntry(
         id = "lists.swap_tap_and_hold",
         page = SettingsPage.LISTS,
@@ -938,6 +945,7 @@ object SettingsCatalog {
         listsShowIndexes,
         listsNewBadges,
         listsSearchTapTarget,
+        listsSemanticSearch,
         listsSwapTapAndHold,
         listsSwipeToBookmark,
         listsSwipeBetweenScreens,
@@ -1056,7 +1064,8 @@ object SettingsCatalog {
         aboutRunSetupAgain,
     ).filter { entry ->
         (BuildConfig.NSFW_LINK_ENABLED || entry != homeNsfwLink) &&
-            (BuildConfig.FMHYX_ENABLED || entry.page != SettingsPage.FMHYX_ACCOUNT)
+            (BuildConfig.FMHYX_ENABLED || entry.page != SettingsPage.FMHYX_ACCOUNT) &&
+            (BuildConfig.SEMANTIC_SEARCH_ENABLED || entry != listsSemanticSearch)
     }
 
     fun byId(id: String): SettingEntry? = all.firstOrNull { it.id == id }

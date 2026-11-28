@@ -9,6 +9,8 @@ import io.github.omeg4dev.fmhy.data.VisitTracker
 import io.github.omeg4dev.fmhy.data.DefaultVisitTracker
 import io.github.omeg4dev.fmhy.data.doc.DocFetcher
 import io.github.omeg4dev.fmhy.data.search.SearchEngine
+import io.github.omeg4dev.fmhy.data.search.embed.OnnxEmbedder
+import io.github.omeg4dev.fmhy.data.search.embed.SemanticSearch
 import io.github.omeg4dev.fmhy.data.sync.FmhySync
 import io.github.omeg4dev.fmhy.data.sync.SyncProgress
 import io.github.omeg4dev.fmhy.data.sync.SyncResult
@@ -448,7 +450,21 @@ class DefaultAppContainer(
         }
 
     override val searchEngine: SearchEngine by lazy {
-        SearchEngine(datasetStore)
+        SearchEngine(datasetStore, semanticSearch)
+    }
+
+    private val semanticSearch: SemanticSearch? by lazy {
+        if (!BuildConfig.SEMANTIC_SEARCH_ENABLED) return@lazy null
+        SemanticSearch(
+            store = datasetStore,
+            embedderFactory = {
+                OnnxEmbedder(
+                    model = context.assets.open("embed/model.onnx").use { it.readBytes() },
+                    vocabLines = context.assets.open("embed/vocab.txt").bufferedReader().use { it.readLines() },
+                )
+            },
+            log = { msg -> Log.d("SemanticSearch", msg) },
+        )
     }
 
     override val settingsRepository: SettingsRepository by lazy {

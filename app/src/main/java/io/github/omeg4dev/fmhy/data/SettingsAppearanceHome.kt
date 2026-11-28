@@ -11,6 +11,7 @@ import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_HOME_BLOCKS
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_HOME_NEW_BADGE_DAYS
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_HOME_PERSONAL_HOME
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_HOME_SEARCH_EXACT
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_HOME_SEARCH_SEMANTIC
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_HOME_SEARCH_TAP_TARGET
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_HOME_SHOW_NSFW_LINK
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_HOME_SWAP_TAP_HOLD
@@ -95,6 +96,7 @@ internal fun DefaultSettingsRepository.readHomePrefs(prefs: Preferences): HomePr
         blocks = blocks,
         newBadges = (prefs[KEY_HOME_NEW_BADGE_DAYS] ?: 7) > 0,
         searchExact = prefs[KEY_HOME_SEARCH_EXACT] ?: default.searchExact,
+        searchSemantic = prefs[KEY_HOME_SEARCH_SEMANTIC] ?: default.searchSemantic,
         swipeToBookmark = prefs[KEY_HOME_SWIPE_TO_BOOKMARK] ?: default.swipeToBookmark,
         swapTapHold = prefs[KEY_HOME_SWAP_TAP_HOLD] ?: default.swapTapHold,
         searchTapTarget = prefs[KEY_HOME_SEARCH_TAP_TARGET]?.let { runCatching { SearchTapTarget.valueOf(it) }.getOrNull() } ?: default.searchTapTarget,
@@ -106,6 +108,7 @@ internal fun DefaultSettingsRepository.readHomePrefs(prefs: Preferences): HomePr
 internal fun DefaultSettingsRepository.writeHomePrefs(prefs: MutablePreferences, p: HomePrefs) {
     prefs[KEY_HOME_BLOCKS] = p.blocks.encode()
     prefs[KEY_HOME_SEARCH_EXACT] = p.searchExact
+    prefs[KEY_HOME_SEARCH_SEMANTIC] = p.searchSemantic
     prefs[KEY_HOME_NEW_BADGE_DAYS] = if (p.newBadges) 7 else 0
     prefs[KEY_HOME_SWIPE_TO_BOOKMARK] = p.swipeToBookmark
     prefs[KEY_HOME_SWAP_TAP_HOLD] = p.swapTapHold

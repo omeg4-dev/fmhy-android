@@ -1,5 +1,6 @@
 package io.github.omeg4dev.fmhy.ui.settings
 
+import io.github.omeg4dev.fmhy.BuildConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -48,6 +49,7 @@ fun ListsPage(
     val eSearchTapTarget = SettingsCatalog.listsSearchTapTarget
     // Swap tap and hold
     val eSwapTapAndHold = SettingsCatalog.listsSwapTapAndHold
+    val eSemanticSearch = SettingsCatalog.listsSemanticSearch
     val eSwipeToBookmark = SettingsCatalog.listsSwipeToBookmark
     val eSwipeBetweenScreens = SettingsCatalog.listsSwipeBetweenScreens
     // Haptic feedback
@@ -66,6 +68,7 @@ fun ListsPage(
             ),
             listOf(
                 eSearchTapTarget.id,
+                eSemanticSearch.id,
                 eSwapTapAndHold.id,
                 eSwipeToBookmark.id,
                 eSwipeBetweenScreens.id,
@@ -171,6 +174,16 @@ fun ListsPage(
                         onSelect = { t -> viewModel.updateHome { it.copy(searchTapTarget = t) } },
                     )
                     SettingsDivider()
+                    if (BuildConfig.SEMANTIC_SEARCH_ENABLED) {
+                        SwitchRow(
+                            title = eSemanticSearch.title,
+                            summary = eSemanticSearch.description,
+                            checked = homePrefs.searchSemantic,
+                            settingId = eSemanticSearch.id,
+                            onChange = { checked -> viewModel.updateHome { it.copy(searchSemantic = checked) } },
+                        )
+                        SettingsDivider()
+                    }
                     SwitchRow(
                         title = eSwapTapAndHold.title,
                         summary = eSwapTapAndHold.description,
