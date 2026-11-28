@@ -364,9 +364,8 @@ open class SearchEngine(
             effectiveSections.forEach { params.add(it) }
         }
         for (ex in query.excludes) {
-            conditions.add("(e.name NOT LIKE '%' || ? || '%' AND e.description NOT LIKE '%' || ? || '%')")
-            params.add(ex)
-            params.add(ex)
+            conditions.add("(e.name NOT LIKE '%' || ? || '%' AND e.description NOT LIKE '%' || ? || '%' AND e.url NOT LIKE '%' || ? || '%')")
+            repeat(3) { params.add(ex) }
         }
         return conditions
     }
