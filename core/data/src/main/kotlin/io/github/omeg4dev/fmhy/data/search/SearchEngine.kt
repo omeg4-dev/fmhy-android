@@ -78,7 +78,8 @@ open class SearchEngine(
 
         val allHits = if (hasPositiveTerms) {
             val keywordHits = searchFts(query, effectiveSections, limit, mode)
-            if (semantic != null && useSemantic && mode == MatchMode.FUZZY) {
+            // Quoted phrases are an exact-text constraint, so they stay keyword-only.
+            if (semantic != null && useSemantic && mode == MatchMode.FUZZY && query.phrases.isEmpty()) {
                 fuseSemantic(semantic, query, keywordHits, effectiveSections, limit)
             } else {
                 keywordHits
