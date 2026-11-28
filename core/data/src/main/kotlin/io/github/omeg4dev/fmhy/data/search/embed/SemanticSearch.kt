@@ -46,6 +46,8 @@ class SemanticSearch(
 
     /** Entry nums by cosine similarity to [query], best first, at most [limit], none below [floor]. */
     suspend fun rank(query: String, limit: Int = 200, floor: Float = FLOOR): List<Pair<Int, Float>> {
+        // An older-schema dataset (bundled snapshot missing or failed to install) has no entry_vectors.
+        if (!store.isSchemaCurrent()) return emptyList()
         // A sync bumps the dataset version; catch up on the entries it touched before ranking.
         if (store.version() != refreshedVersion) refresh()
         val (n, s, v) = loaded()
@@ -74,6 +76,7 @@ class SemanticSearch(
 
     /** Loads the model and vectors ahead of the first query, then catches up on synced changes. */
     suspend fun warmUp() {
+        if (!store.isSchemaCurrent()) return
         withContext(dispatcher) { embedder }
         refresh()
         loaded()
