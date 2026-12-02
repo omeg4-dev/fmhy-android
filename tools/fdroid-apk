@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Build the F-Droid release APK of a tag so it is byte-identical to F-Droid's own build
+# (reproducible builds: F-Droid copies our signature onto its unsigned APK and verifies it).
+#
+#   tools/fdroid-apk v1.4.0            -> dist/fmhy-1.4.0-fdroid.apk
+#   tools/fdroid-apk v1.4.0 --compare UNSIGNED.apk   (also run apksigcopier compare)
+#
+# Why: F-Droid builds on Debian with classic zlib. CachyOS ships zlib-ng-compat as libz.so.1,
+# which the JDK uses to deflate assets/dexopt/baseline.prof -> different bytes, failed check.
+# So the build loads Debian's libz.so.1 via LD_LIBRARY_PATH and skips the build cache (a cached
+# compileFdroidReleaseArtProfile output would carry zlib-ng bytes).
+set -euo pipefail
+
+tag=${1:?usage: tools/fdroid-apk vX.Y.Z [--compare UNSIGNED.apk]}
+compare=""
+if [[ ${2:-} == --compare ]]; then compare=${3:?--compare needs an APK path}; fi
+ver=${tag#v}
+repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/fmhy-fdroid
+deb=zlib1g_1.3.dfsg+really1.3.1-1+deb13u1_amd64.deb   # Debian trixie = F-Droid buildserver
+zdir=$cache/zlib/usr/lib/x86_64-linux-gnu
+bt=$(fd -t d -d 1 . "${ANDROID_HOME:-$HOME/Android/Sdk}/build-tools" | sort -V | tail -1)
+
+if [[ ! -e $zdir/libz.so.1 ]]; then
+  mkdir -p "$cache/zlib"
+  curl -fsSL -o "$cache/$deb" "https://deb.debian.org/debian/pool/main/z/zlib/$deb"
+  (cd "$cache/zlib" && bsdtar -xf "$cache/$deb" && bsdtar -xf data.tar.* && rm -f data.tar.* control.tar.* debian-binary)
+fi
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/fmhy-fdroid.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+git clone -q -c advice.detachedHead=false --branch "$tag" "$repo" "$work/src"
+cp "$repo/local.properties" "$work/src/"          # release signing config
+(
+  cd "$work/src"
+  LD_LIBRARY_PATH=$zdir ./gradlew --no-daemon --no-build-cache --console=plain \
+    :app:assembleFdroidRelease >"$work/build.log" 2>&1 || { tail -30 "$work/build.log"; exit 1; }
+)
+mkdir -p "$repo/dist"
+out=$repo/dist/fmhy-$ver-fdroid.apk
+cp "$work/src/app/build/outputs/apk/fdroid/release/app-fdroid-release.apk" "$out"
+
+# Capture before filtering: `cmd | head`/`rg -q` closes the pipe early, SIGPIPE + pipefail = exit.
+certs=$("$bt/apksigner" verify --print-certs "$out")
+badging=$("$bt/aapt2" dump badging "$out")
+listing=$(unzip -l "$out")
+rg 'SHA-256' <<<"$certs"
+rg -o -m1 "versionCode='[0-9]+' versionName='[^']+'" <<<"$badging"
+if rg -q 'assets/dataset/' <<<"$listing"; then echo "FAIL: contains assets/dataset/"; exit 1; fi
+if [[ -n $compare ]]; then
+  PATH=$bt:$PATH uvx -q apksigcopier compare "$out" --unsigned "$compare" && echo "apksigcopier compare: PASS"
+fi
+echo "OK -> $out"
