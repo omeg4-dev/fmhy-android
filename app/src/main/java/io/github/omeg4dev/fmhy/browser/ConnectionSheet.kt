@@ -45,8 +45,9 @@ import io.github.omeg4dev.fmhy.work.VpnState
 
 /** What the site menu needs for its VirusTotal block. */
 class VtSheetState(
-    val host: String,
     val isPrivate: Boolean,
+    val submitMarksSite: Boolean,             // a clean "Submit for scan" result is remembered for the site
+
     val mark: VtMark?,
     val ready: Boolean,
     val onCheck: suspend () -> ScanResult?,
@@ -142,9 +143,9 @@ fun ConnectionSheet(
                 if (level != null) HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp)) else Spacer(Modifier.height(12.dp))
                 VtCheckSection(
                     isPrivate = vt.isPrivate,
+                    submitMarksSite = vt.submitMarksSite,
                     vtMark = vt.mark,
                     vtReady = vt.ready,
-                    host = vt.host,
                     onCheckVt = vt.onCheck,
                     onSubmitVt = vt.onSubmit,
                     onSetupVt = vt.onSetup,

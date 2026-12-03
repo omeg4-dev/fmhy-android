@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.PaddingValues
+import io.github.omeg4dev.fmhy.browser.download.CheckPolicy
 import io.github.omeg4dev.fmhy.browser.download.CheckUiText
 import io.github.omeg4dev.fmhy.browser.download.DownloadOffer
 import io.github.omeg4dev.fmhy.browser.download.DownloadSourceStatus
@@ -62,6 +63,7 @@ import io.github.omeg4dev.fmhy.browser.download.ScanResultView
 import io.github.omeg4dev.fmhy.browser.download.ScanService
 import io.github.omeg4dev.fmhy.browser.download.ScanVerdict
 import io.github.omeg4dev.fmhy.browser.download.SourceKind
+import io.github.omeg4dev.fmhy.browser.download.SubmitLinkDialog
 import kotlinx.coroutines.launch
 import io.github.omeg4dev.fmhy.browser.download.DownloadOfferText
 import io.github.omeg4dev.fmhy.ui.common.enterStagger
@@ -329,6 +331,7 @@ fun DownloadDialog(
     checkServices: List<ScanService> = emptyList(),
     readyServices: List<ScanService> = emptyList(),
     onCheckLink: suspend (url: String) -> ScanResult = { error("Not supported") },
+    onSubmitLink: suspend (url: String, service: ScanService) -> ScanResult = { _, _ -> error("Not supported") },
     onOpenUrl: (String) -> Unit = {},
     onShowInSection: (String) -> Unit = {},
 ) {
@@ -338,6 +341,29 @@ fun DownloadDialog(
     var linkCheckResult by remember(offer) { mutableStateOf<ScanResult?>(null) }
     var checkingLink by remember(offer) { mutableStateOf(false) }
     var showSendNoteInline by remember(offer) { mutableStateOf(false) }
+    var submittingLink by remember(offer) { mutableStateOf(false) }
+    var askSubmitService by remember(offer) { mutableStateOf<ScanService?>(null) }
+
+    askSubmitService?.let { service ->
+        SubmitLinkDialog(
+            service = service,
+            subject = "this link",
+            onSubmit = {
+                val before = linkCheckResult
+                submittingLink = true
+                scope.launch {
+                    try {
+                        val update = onSubmitLink(offer.url, service)
+                        linkCheckResult = if (before != null) CheckPolicy.replaceService(before, update, service) else update
+                    } catch (_: Exception) {
+                    } finally {
+                        submittingLink = false
+                    }
+                }
+            },
+            onDismiss = { askSubmitService = null },
+        )
+    }
 
     if (!riskStep) {
         val isDangerousLink = linkCheckResult?.verdict == ScanVerdict.DANGEROUS
@@ -533,7 +559,7 @@ fun DownloadDialog(
                         }
                     }
 
-                    if (checkingLink) {
+                    if (checkingLink || submittingLink) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(top = 8.dp),
@@ -544,13 +570,13 @@ fun DownloadDialog(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Checking link…",
+                                text = if (submittingLink) "Scanning with VirusTotal…" else "Checking link…",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                     }
 
-                    if (linkCheckResult != null) {
+                    if (linkCheckResult != null && !submittingLink) {
                         val res = linkCheckResult!!
                         Spacer(modifier = Modifier.height(8.dp))
                         ScanResultView(
@@ -565,6 +591,13 @@ fun DownloadDialog(
                                 ) {
                                     Text("Open website")
                                 }
+                            }
+                        }
+                        // Nobody has scanned this link yet: ask the service to scan it now.
+                        val submitService = CheckPolicy.linkSubmitService(res, readyServices)
+                        if (submitService != null) {
+                            FilledTonalButton(onClick = { askSubmitService = submitService }) {
+                                Text("Submit for scan")
                             }
                         }
                     }

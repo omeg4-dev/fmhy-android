@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.omeg4dev.fmhy.browser.adblock.AllowRule
+import io.github.omeg4dev.fmhy.browser.download.CheckPolicy
 import io.github.omeg4dev.fmhy.browser.download.DownloadRequest
 import io.github.omeg4dev.fmhy.browser.download.DownloadsSheet
 import io.github.omeg4dev.fmhy.browser.download.KeyPromptDialog
@@ -41,6 +42,7 @@ internal fun BrowserScreenScope.BrowserScreenSheets() {
                     checkServices = checkPrefs.enabledServices,
                     readyServices = checkPrefs.readyServices,
                     onCheckLink = { url -> container.checks.checkLink(url, checkPrefs.readyServices) },
+                    onSubmitLink = { url, service -> container.checks.submitLink(url, service) },
                     onOpenUrl = { tabManager.openTab(it, isPrivate = currentTab?.isPrivate == true) },
                     onShowInSection = { entryId ->
                         scope.launch {
@@ -93,9 +95,10 @@ internal fun BrowserScreenScope.BrowserScreenSheets() {
         } else {
             val vtMarks by container.vtChecks.checked.collectAsStateWithLifecycle()
             val vtState = if (vtAllowed && vtHost != null) {
+                val submitMarksSite = CheckPolicy.isSiteRoot(sheetTab.url)
                 VtSheetState(
-                    host = vtHost,
                     isPrivate = sheetTab.isPrivate,
+                    submitMarksSite = submitMarksSite,
                     mark = vtMarks[VtSiteChecks.normalizeHost(vtHost)]?.takeIf { container.vtChecks.markFor(vtHost) != null },
                     ready = ScanService.VIRUSTOTAL in container.checks.prefs.value.readyServices,
                     onCheck = {
@@ -107,9 +110,13 @@ internal fun BrowserScreenScope.BrowserScreenSheets() {
                         result
                     },
                     onSubmit = {
-                        val result = container.checks.submitLink("https://$vtHost/", ScanService.VIRUSTOTAL)
+                        // The whole page, not just the site's front page: that one was already looked up.
+                        val result = container.checks.submitLink(CheckPolicy.pageSubmitUrl(sheetTab.url), ScanService.VIRUSTOTAL)
                         val vt = result.services.firstOrNull { it.service == ScanService.VIRUSTOTAL }
-                        if (vt != null && vt.error == null && VtSiteChecks.shouldRemember(vt.verdict) && !sheetTab.isPrivate) {
+                        // A clean page marks the whole site only when it is the front page.
+                        if (vt != null && vt.error == null && VtSiteChecks.shouldRemember(vt.verdict) && !sheetTab.isPrivate &&
+                            submitMarksSite
+                        ) {
                             container.vtChecks.remember(vtHost, vt.flagged, vt.engines)
                         }
                         result
@@ -234,7 +241,7 @@ internal fun BrowserScreenScope.BrowserScreenSheets() {
             checkPrefs = checkPrefs,
             checks = container.checks,
             onOpenUrl = { tabManager.openTab(it, isPrivate = currentTab?.isPrivate == true) },
-            onOpenCheckSettings = { tabManager.openFileCheckSettings() },
+            onOpenCheckSettings = { focus -> tabManager.openFileCheckSettings(focus) },
             onShowInSection = { entryId ->
                 scope.launch {
                     val entry = datasetStore.entry(entryId)

@@ -167,4 +167,84 @@ class CheckPolicyTest {
         val itemDangerous = sampleItem(verdict = ScanVerdict.DANGEROUS)
         assertTrue(CheckPolicy.needsExtraConfirm(itemDangerous))
     }
+
+    private val vt = ScanService.VIRUSTOTAL
+    private val ha = ScanService.HYBRID_ANALYSIS
+
+    private fun result(
+        vararg services: ServiceResult,
+        pending: List<PendingAnalysis> = emptyList(),
+        at: Long = 1L,
+    ) = ScanResult(ScanKind.LINK, null, services.toList(), at, pending)
+
+    private fun unknown(s: ScanService) = ServiceResult(s, ScanVerdict.UNKNOWN)
+
+    @Test
+    fun linkSubmitOnlyForUnknownVirusTotalWithKey() {
+        assertEquals(vt, CheckPolicy.linkSubmitService(result(unknown(vt)), listOf(vt)))
+        assertEquals(vt, CheckPolicy.linkSubmitService(result(unknown(ha), unknown(vt)), listOf(vt, ha)))
+        assertEquals(null, CheckPolicy.linkSubmitService(result(unknown(vt)), emptyList()))
+        assertEquals(null, CheckPolicy.linkSubmitService(null, listOf(vt)))
+        assertEquals(null, CheckPolicy.linkSubmitService(result(unknown(ha)), listOf(vt, ha)))
+        assertEquals(null, CheckPolicy.linkSubmitService(result(ServiceResult(vt, ScanVerdict.NO_FLAGS)), listOf(vt)))
+        assertEquals(
+            null,
+            CheckPolicy.linkSubmitService(result(ServiceResult(vt, ScanVerdict.UNKNOWN, error = ScanError.LIMIT)), listOf(vt)),
+        )
+        assertEquals(
+            null,
+            CheckPolicy.linkSubmitService(result(unknown(vt), pending = listOf(PendingAnalysis(vt, "a", 1L))), listOf(vt)),
+        )
+    }
+
+    @Test
+    fun replaceServiceKeepsOtherServices() {
+        val before = result(unknown(vt), ServiceResult(ha, ScanVerdict.NO_FLAGS), at = 1L)
+        val update = result(ServiceResult(vt, ScanVerdict.SUSPICIOUS, flagged = 2, engines = 90), at = 5L)
+        val merged = CheckPolicy.replaceService(before, update, vt)
+        assertEquals(ScanVerdict.SUSPICIOUS, merged.services.single { it.service == vt }.verdict)
+        assertEquals(ScanVerdict.NO_FLAGS, merged.services.single { it.service == ha }.verdict)
+        assertEquals(5L, merged.checkedAt)
+        assertEquals(ScanVerdict.SUSPICIOUS, merged.verdict)
+    }
+
+    @Test
+    fun uploadServiceForUnknownFiles() {
+        // Checked and unknown: always offered, keyed service first, also without a key.
+        assertEquals(vt, CheckPolicy.uploadService(result(unknown(vt)), listOf(vt), checking = false, riskyOrUnlisted = false))
+        assertEquals(vt, CheckPolicy.uploadService(result(unknown(vt)), emptyList(), checking = false, riskyOrUnlisted = false))
+        assertEquals(ha, CheckPolicy.uploadService(result(unknown(vt), unknown(ha)), listOf(ha), checking = false, riskyOrUnlisted = false))
+        // Known, failed, running or being checked: hidden.
+        assertEquals(null, CheckPolicy.uploadService(result(ServiceResult(vt, ScanVerdict.NO_FLAGS)), listOf(vt), false, true))
+        assertEquals(
+            null,
+            CheckPolicy.uploadService(result(ServiceResult(vt, ScanVerdict.UNKNOWN, error = ScanError.OFFLINE)), listOf(vt), false, true),
+        )
+        assertEquals(
+            null,
+            CheckPolicy.uploadService(result(unknown(vt), pending = listOf(PendingAnalysis(vt, "a", 1L))), listOf(vt), false, true),
+        )
+        assertEquals(null, CheckPolicy.uploadService(result(unknown(vt)), listOf(vt), checking = true, riskyOrUnlisted = true))
+        // Never checked: only without a key (with a key, "Check file" comes first), only for risky/unlisted files.
+        assertEquals(vt, CheckPolicy.uploadService(null, emptyList(), checking = false, riskyOrUnlisted = true))
+        assertEquals(null, CheckPolicy.uploadService(null, emptyList(), checking = false, riskyOrUnlisted = false))
+        assertEquals(null, CheckPolicy.uploadService(null, listOf(vt), checking = false, riskyOrUnlisted = true))
+    }
+
+    @Test
+    fun pageSubmitUrlKeepsPathAndQuery() {
+        assertEquals("http://a.example:8793/dir/page?x=1", CheckPolicy.pageSubmitUrl("http://a.example:8793/dir/page?x=1#top"))
+        assertEquals("https://a.example/", CheckPolicy.pageSubmitUrl("https://a.example/"))
+    }
+
+    @Test
+    fun onlyTheFrontPageMarksTheWholeSite() {
+        assertTrue(CheckPolicy.isSiteRoot("https://a.example/"))
+        assertTrue(CheckPolicy.isSiteRoot("https://a.example"))
+        assertTrue(CheckPolicy.isSiteRoot("http://a.example:8793/#top"))
+        assertFalse(CheckPolicy.isSiteRoot("https://a.example/dir/page"))
+        assertFalse(CheckPolicy.isSiteRoot("http://a.example:8793/?bug32=page"))
+        assertFalse(CheckPolicy.isSiteRoot("https://a.example/?"))
+        assertFalse(CheckPolicy.isSiteRoot("not a url"))
+    }
 }

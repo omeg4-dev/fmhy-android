@@ -10,13 +10,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
 fun SubmitLinkDialog(
     service: ScanService,
-    host: String,
+    subject: String,           // "this page" or "this link"
     onSubmit: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -24,7 +25,7 @@ fun SubmitLinkDialog(
         onDismissRequest = onDismiss,
         title = { Text("Submit for scan?") },
         text = {
-            Text("Nobody has checked $host on ${service.label} yet. Submitting sends the address to ${service.label}, which scans it and keeps the result visible to everyone. The scan takes about a minute.")
+            Text("Nobody has scanned $subject on ${service.label} yet. Submitting sends its full address to ${service.label}, which scans it and keeps the result visible to everyone. The scan takes about a minute.")
         },
         confirmButton = {
             TextButton(onClick = {
@@ -50,7 +51,7 @@ fun UploadWarningDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Upload for analysis?") },
+        title = { Text("Upload for scan?") },
         text = {
             Text("${service.label} doesn't know this file yet. Uploading sends the whole file. Uploaded files may be shared with the service's security partners and researchers, so don't upload private files. New analyses can take a few minutes; you'll get a notification when it's done.")
         },
@@ -65,6 +66,42 @@ fun UploadWarningDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
+            }
+        },
+    )
+}
+
+/** "Upload for scan" without a key for [service]: add one, or upload the file on the website. */
+@Composable
+fun UploadNeedsKeyDialog(
+    service: ScanService,
+    onAddKey: () -> Unit,
+    onOpenUploadPage: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Upload for scan") },
+        text = {
+            Text("Uploading from FMHY needs a free ${service.label} API key. Without one, you can upload the file yourself on the ${service.label} website.")
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = {
+                    onAddKey()
+                    onDismiss()
+                }) {
+                    Text("Add API key")
+                }
+                TextButton(onClick = {
+                    onOpenUploadPage()
+                    onDismiss()
+                }) {
+                    Text("Open ${service.label} upload page")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
             }
         },
     )

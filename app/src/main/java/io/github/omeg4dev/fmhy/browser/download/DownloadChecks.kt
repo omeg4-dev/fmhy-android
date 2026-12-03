@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
+import io.github.omeg4dev.fmhy.BuildConfig
 import io.github.omeg4dev.fmhy.browser.BrowserActivity
 import io.github.omeg4dev.fmhy.data.CheckPrefs
 import io.github.omeg4dev.fmhy.data.SettingsRepository
@@ -128,11 +130,13 @@ class DownloadChecks(
         val kind = previous?.kind ?: ScanKind.FILE
 
         return try {
+            debugLog("upload ${service.name} name=${source.fileName} size=${source.size}")
             val pendingAnalysis = client(service).upload(
                 fileName = source.fileName,
                 size = source.size,
                 open = source::open,
             )
+            debugLog("upload ${service.name} accepted, analysis=${pendingAnalysis.analysisId}")
             ScanResult(
                 kind = kind,
                 sha256 = sha256,
@@ -143,6 +147,7 @@ class DownloadChecks(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            debugLog("upload ${service.name} failed: ${errorOf(e)}")
             val errResult = ServiceResult(
                 service = service,
                 verdict = ScanVerdict.UNKNOWN,
@@ -161,13 +166,16 @@ class DownloadChecks(
     /** Asks [service] to scan [url], then waits for the verdict. Failures come back as an error result. */
     suspend fun submitLink(url: String, service: ScanService): ScanResult {
         val reportUrl = ScanLinks.linkReport(service, url)
+        debugLog("submit ${service.name} url=$url")
         val pending = try {
             client(service).submitLink(url)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            debugLog("submit ${service.name} failed: ${errorOf(e)}")
             return ScanResult(ScanKind.LINK, null, listOf(failed(service, errorOf(e))), clock())
         }
+        debugLog("submit ${service.name} accepted, analysis=${pending.analysisId}")
         val done = awaitPending(
             ScanResult(ScanKind.LINK, null, emptyList(), clock(), pending = listOf(pending)),
             pollEveryMs = 5_000L,
@@ -221,6 +229,11 @@ class DownloadChecks(
             }
         }
         return current
+    }
+
+    // Debug builds only: lets an emulator test see that a submit or upload reached the service.
+    private fun debugLog(msg: String) {
+        if (BuildConfig.DEBUG) Log.d("FmhyScan", msg)
     }
 
     /** Clients map HTTP and network failures themselves; anything else must not crash the app. */

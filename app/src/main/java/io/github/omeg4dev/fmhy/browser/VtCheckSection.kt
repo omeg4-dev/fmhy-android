@@ -53,9 +53,9 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun VtCheckSection(
     isPrivate: Boolean,
+    submitMarksSite: Boolean,
     vtMark: VtMark?,
     vtReady: Boolean,
-    host: String,
     onCheckVt: suspend () -> ScanResult?,
     onSubmitVt: suspend () -> ScanResult?,
     onSetupVt: () -> Unit,
@@ -85,7 +85,7 @@ internal fun VtCheckSection(
     if (askSubmit) {
         SubmitLinkDialog(
             service = ScanService.VIRUSTOTAL,
-            host = host,
+            subject = "this page",
             onSubmit = runSubmit,
             onDismiss = { askSubmit = false },
         )
@@ -112,8 +112,11 @@ internal fun VtCheckSection(
                 ScanVerdict.NO_FLAGS -> {
                     VtChip(CheckChipTone.OK, flagsText("No flags", vt.flagged, vt.engines), icon = chipIcon(Icons.Filled.GppGood))
                     VtNote(
-                        if (isPrivate) "Checked with VirusTotal just now (not remembered in private tabs)"
-                        else "Checked with VirusTotal on ${dateText(result?.checkedAt ?: System.currentTimeMillis())}",
+                        when {
+                            isPrivate -> "Checked with VirusTotal just now (not remembered in private tabs)"
+                            isSubmitting && !submitMarksSite -> "Only this page was scanned. Not remembered for the whole site."
+                            else -> "Checked with VirusTotal on ${dateText(result?.checkedAt ?: System.currentTimeMillis())}"
+                        },
                     )
                 }
                 ScanVerdict.SUSPICIOUS -> {

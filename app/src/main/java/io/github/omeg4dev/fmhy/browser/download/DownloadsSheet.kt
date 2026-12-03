@@ -118,7 +118,7 @@ fun DownloadsSheet(
     checkPrefs: CheckPrefs,
     checks: DownloadChecks,
     onOpenUrl: (String) -> Unit,
-    onOpenCheckSettings: () -> Unit,
+    onOpenCheckSettings: (focusSetting: String?) -> Unit,
     onShowInSection: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -149,6 +149,7 @@ fun DownloadsSheet(
     var pendingDangerousKeepItem by remember { mutableStateOf<DownloadItem?>(null) }
     var pendingUploadWarning by remember { mutableStateOf<Pair<ScanService, Long>?>(null) }
     var pendingUploadTooBigService by remember { mutableStateOf<ScanService?>(null) }
+    var pendingNoKeyUploadService by remember { mutableStateOf<ScanService?>(null) }
 
     // Picked phone file state
     var pickedFileUri by remember { mutableStateOf<Uri?>(null) }
@@ -269,6 +270,15 @@ fun DownloadsSheet(
             pendingUploadTooBigService = service
         } else {
             pendingUploadWarning = service to item.id
+        }
+    }
+
+    // "Upload for scan": with a key it uploads (after the warning), without one it offers the key or the website.
+    fun offerUpload(item: DownloadItem, service: ScanService) {
+        if (service in checkPrefs.readyServices) {
+            requestUpload(item, service)
+        } else {
+            pendingNoKeyUploadService = service
         }
     }
 
@@ -570,10 +580,10 @@ fun DownloadsSheet(
                                         },
                                         onCheckHeldClick = { triggerCheck(it, isHeld = true) },
                                         onUploadHeldClick = { heldItem, service ->
-                                            requestUpload(heldItem, service)
+                                            offerUpload(heldItem, service)
                                         },
                                         onUploadChip = { downloadItem, service ->
-                                            requestUpload(downloadItem, service)
+                                            offerUpload(downloadItem, service)
                                         },
                                         onShowResult = { viewingResultItem = it },
                                         onDangerousOpenClick = { pendingDangerousOpenItem = it },
@@ -729,7 +739,7 @@ fun DownloadsSheet(
         SetUpChecksDialog(
             onOpenSettings = {
                 showSetUpChecksDialog = false
-                onOpenCheckSettings()
+                onOpenCheckSettings(null)
             },
             onDismiss = { showSetUpChecksDialog = false },
         )
@@ -797,6 +807,22 @@ fun DownloadsSheet(
         )
     }
 
+    pendingNoKeyUploadService?.let { service ->
+        UploadNeedsKeyDialog(
+            service = service,
+            onAddKey = {
+                onOpenCheckSettings(
+                    when (service) {
+                        ScanService.VIRUSTOTAL -> "downloads.virustotal_key"
+                        ScanService.HYBRID_ANALYSIS -> "downloads.hybrid_analysis_key"
+                    },
+                )
+            },
+            onOpenUploadPage = { onOpenUrl(ScanLinks.uploadPage(service)) },
+            onDismiss = { pendingNoKeyUploadService = null },
+        )
+    }
+
     if (pendingUploadTooBigService != null) {
         val service = pendingUploadTooBigService!!
         UploadTooBigDialog(
@@ -859,17 +885,19 @@ fun DownloadsSheet(
                             }
                         }
 
-                        val unknownReadyService = checkPrefs.readyServices.firstOrNull { ready ->
-                            val sr = result.services.firstOrNull { it.service == ready }
-                            sr?.verdict == ScanVerdict.UNKNOWN && sr?.error == null
-                        }
-                        if (unknownReadyService != null) {
+                        val uploadService = CheckPolicy.uploadService(
+                            check = result,
+                            readyServices = checkPrefs.readyServices,
+                            checking = false,
+                            riskyOrUnlisted = false,
+                        )
+                        if (uploadService != null) {
                             TextButton(
                                 onClick = {
-                                    requestUpload(item, unknownReadyService)
+                                    offerUpload(item, uploadService)
                                 }
                             ) {
-                                Text("Upload for analysis")
+                                Text("Upload for scan")
                             }
                         }
                     }
@@ -1001,7 +1029,7 @@ fun DownloadsSheet(
                                     }
                                 }
                             ) {
-                                Text("Upload for analysis")
+                                Text("Upload for scan")
                             }
                         }
                     }
@@ -1462,16 +1490,18 @@ private fun DownloadEntryRow(
                         }
                     }
 
-                    val unknownReadyService = checkPrefs.readyServices.firstOrNull { ready ->
-                        val sr = item.check?.services?.firstOrNull { it.service == ready }
-                        sr?.verdict == ScanVerdict.UNKNOWN && sr?.error == null
-                    }
-                    if (unknownReadyService != null) {
+                    val heldUploadService = CheckPolicy.uploadService(
+                        check = item.check,
+                        readyServices = checkPrefs.readyServices,
+                        checking = item.checking,
+                        riskyOrUnlisted = false,
+                    )
+                    if (heldUploadService != null) {
                         TextButton(
-                            onClick = { onUploadHeldClick(item, unknownReadyService) },
+                            onClick = { onUploadHeldClick(item, heldUploadService) },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         ) {
-                            Text("Upload for analysis")
+                            Text("Upload for scan")
                         }
                     }
                 }
@@ -1511,6 +1541,29 @@ private fun DownloadEntryRow(
                     ) {
                         Text("Check file")
                     }
+                }
+            }
+
+            // Nobody has scanned this file: the upload stays visible as a button, not only inside the chip.
+            val finishedUploadService = if (isFinished) {
+                CheckPolicy.uploadService(
+                    check = item.check,
+                    readyServices = checkPrefs.readyServices,
+                    checking = item.checking,
+                    riskyOrUnlisted = isUnlistedOrUnsafeSource || isRiskyFile,
+                )
+            } else {
+                null
+            }
+            if (finishedUploadService != null) {
+                TextButton(
+                    onClick = { onUploadChip(item, finishedUploadService) },
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .defaultMinSize(minHeight = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                ) {
+                    Text("Upload for scan")
                 }
             }
         }
