@@ -64,6 +64,8 @@ internal fun WebsiteEntryContent(
     onOpenUrl: (String) -> Unit,
     onShowBottomSheet: () -> Unit,
     saveActions: SaveActions,
+    showSavedIcon: Boolean = true,
+    extraEndPadding: Boolean = false,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -74,7 +76,7 @@ internal fun WebsiteEntryContent(
     val onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
 
     val bookmarksState = LocalBookmarks.current
-    val isSaved = entry.id in bookmarksState.savedIds || alternatives.any { it.id in bookmarksState.savedIds }
+    val isSaved = showSavedIcon && (entry.id in bookmarksState.savedIds || alternatives.any { it.id in bookmarksState.savedIds })
 
     val (annotated, inlineMap) = remember(
         entry.id,
@@ -90,6 +92,7 @@ internal fun WebsiteEntryContent(
         newAddedOn,
         isCrossLink,
         isSaved,
+        showSavedIcon,
         primaryColor,
         onSurface,
         onSurfaceVariant,
@@ -378,7 +381,12 @@ internal fun WebsiteEntryContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(
+                start = 16.dp,
+                end = if (extraEndPadding) 32.dp else 16.dp,
+                top = 6.dp,
+                bottom = 6.dp,
+            ),
     ) {
         Row(
             verticalAlignment = Alignment.Top,

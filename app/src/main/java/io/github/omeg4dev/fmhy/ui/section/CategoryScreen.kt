@@ -582,6 +582,7 @@ fun CategoryScreen(
                                                     newAddedOn = state.newBadges[item.entry.id],
                                                     onOpenUrl = { linkOpener.openUrl(it, item.entry.id, boundsHolder.bounds) },
                                                     onShowSnackbar = onShowSnackbar,
+                                                    markSaved = true,
                                                 )
                                             }
                                             val nextItem = displayItems.getOrNull(index + 1)

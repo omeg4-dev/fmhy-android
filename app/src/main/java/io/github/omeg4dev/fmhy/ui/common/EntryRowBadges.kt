@@ -49,6 +49,7 @@ internal fun RowScope.EntryTitleBadges(
     onOpenUrl: (String) -> Unit,
     onShowBottomSheet: () -> Unit,
     saveActions: SaveActions,
+    showSavedIcon: Boolean = true,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     if (newAddedOn != null) {
@@ -121,25 +122,27 @@ internal fun RowScope.EntryTitleBadges(
         )
     }
 
-    val bookmarksState = LocalBookmarks.current
-    val isPrimarySaved = entry.id in bookmarksState.savedIds
-    val isAnyAlternativeSaved = alternatives.any { it.id in bookmarksState.savedIds }
-    if (isPrimarySaved || isAnyAlternativeSaved) {
-        Icon(
-            imageVector = Icons.Filled.Bookmark,
-            contentDescription = "Saved",
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .size(16.dp)
-                .clickable {
-                    if (alternatives.isNotEmpty()) {
-                        onShowBottomSheet()
-                    } else {
-                        saveActions.unsave(entry)
-                    }
-                },
-        )
+    if (showSavedIcon) {
+        val bookmarksState = LocalBookmarks.current
+        val isPrimarySaved = entry.id in bookmarksState.savedIds
+        val isAnyAlternativeSaved = alternatives.any { it.id in bookmarksState.savedIds }
+        if (isPrimarySaved || isAnyAlternativeSaved) {
+            Icon(
+                imageVector = Icons.Filled.Bookmark,
+                contentDescription = "Saved",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(16.dp)
+                    .clickable {
+                        if (alternatives.isNotEmpty()) {
+                            onShowBottomSheet()
+                        } else {
+                            saveActions.unsave(entry)
+                        }
+                    },
+            )
+        }
     }
 
     if (isCrossLink) {

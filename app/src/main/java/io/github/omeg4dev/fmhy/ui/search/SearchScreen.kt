@@ -609,6 +609,7 @@ fun SearchScreen(
                                                     siteAction = if (LocalGesturePrefs.current.searchTapOpensSection) RowAction.SHOW_IN_SECTION else RowAction.OPEN_SITE,
                                                     onOpenUrl = { linkOpener.openUrl(it) },
                                                     onShowSnackbar = onShowSnackbar,
+                                                    markSaved = true,
                                                     footer = if (hit.extraLabel != null && hit.extraHl != null) {
                                                         { MatchLine(hit) }
                                                     } else {

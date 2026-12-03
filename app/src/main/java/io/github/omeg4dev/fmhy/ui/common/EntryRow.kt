@@ -2,6 +2,7 @@ package io.github.omeg4dev.fmhy.ui.common
 
 import java.time.LocalDate
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
@@ -29,9 +32,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -45,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.omeg4dev.fmhy.data.model.ChangeItem
@@ -100,12 +110,29 @@ fun EntryRow(
     onShowSnackbar: (String) -> Unit = {},
     folderLabel: String? = null,
     notePreview: String? = null,
+    markSaved: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
     val saveActions = rememberSaveActions(onShowSnackbar = onShowSnackbar)
+    val bookmarks = LocalBookmarks.current
+    val marking = remember(markSaved, entry.id, alternatives, bookmarks.savedIds, bookmarks) {
+        if (markSaved) {
+            savedRowMarking(
+                entryId = entry.id,
+                alternativeIds = alternatives.map { it.id },
+                savedIds = bookmarks.savedIds,
+                savedInfo = bookmarks.savedInfo,
+            )
+        } else {
+            null
+        }
+    }
+    val saved = markSaved && marking != null
+    val effectiveFolderLabel = folderLabel ?: marking?.folderLabel
+    val effectiveNotePreview = notePreview ?: marking?.notePreview
 
     val primaryColor = MaterialTheme.colorScheme.primary
     val hlColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -256,6 +283,21 @@ fun EntryRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = if (websiteStyle) 40.dp else 56.dp)
+            .then(
+                if (saved) {
+                    Modifier.drawBehind {
+                        val barWidth = 4.dp.toPx()
+                        val x = if (layoutDirection == LayoutDirection.Rtl) size.width - barWidth else 0f
+                        drawRect(
+                            color = primaryColor,
+                            topLeft = Offset(x, 0f),
+                            size = Size(barWidth, size.height),
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(
@@ -276,7 +318,7 @@ fun EntryRow(
                 onClickLabel = labelOf(gestures.onTap),
                 onLongClickLabel = labelOf(gestures.onHold),
             ),
-        color = Color.Transparent,
+        color = if (saved) primaryColor.copy(alpha = 0.12f) else Color.Transparent,
     ) {
         val rowContent: @Composable () -> Unit = {
             if (websiteStyle) {
@@ -288,18 +330,25 @@ fun EntryRow(
                     newAddedOn = newAddedOn,
                     isCrossLink = isCrossLink,
                     updateLine = updateLine,
-                    folderLabel = folderLabel,
-                    notePreview = notePreview,
+                    folderLabel = effectiveFolderLabel,
+                    notePreview = effectiveNotePreview,
                     trailingContent = trailingContent,
                     onOpenUrl = onOpenUrl,
                     onShowBottomSheet = { showBottomSheet = true },
                     saveActions = saveActions,
+                    showSavedIcon = !saved,
+                    extraEndPadding = saved,
                 )
             } else {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(
+                            start = 16.dp,
+                            end = if (saved) 32.dp else 16.dp,
+                            top = 12.dp,
+                            bottom = 12.dp,
+                        )
                 ) {
                     // Title row
                     Row(
@@ -327,6 +376,7 @@ fun EntryRow(
                             onOpenUrl = onOpenUrl,
                             onShowBottomSheet = { showBottomSheet = true },
                             saveActions = saveActions,
+                            showSavedIcon = !saved,
                             trailingContent = trailingContent,
                         )
                     }
@@ -363,22 +413,36 @@ fun EntryRow(
                         )
                     }
 
-                    if (folderLabel != null || !notePreview.isNullOrEmpty()) {
+                    if (effectiveFolderLabel != null || !effectiveNotePreview.isNullOrEmpty()) {
                         EntryFolderNoteMetadata(
-                            folderLabel = folderLabel,
-                            notePreview = notePreview,
+                            folderLabel = effectiveFolderLabel,
+                            notePreview = effectiveNotePreview,
                         )
                     }
                 }
             }
         }
 
-        if (footer == null) {
-            rowContent()
-        } else {
-            Column(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (footer == null) {
                 rowContent()
-                footer()
+            } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    rowContent()
+                    footer()
+                }
+            }
+            if (saved) {
+                SavedCornerRibbon(
+                    onClick = {
+                        if (alternatives.isNotEmpty()) {
+                            showBottomSheet = true
+                        } else {
+                            saveActions.unsave(entry)
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
             }
         }
     }
@@ -397,4 +461,37 @@ fun EntryRow(
         onTogglePin = onTogglePin,
         onShowSnackbar = onShowSnackbar,
     )
+}
+
+@Composable
+private fun SavedCornerRibbon(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val notchDepthPx = with(LocalDensity.current) { 4.dp.toPx() }
+    val ribbonShape = remember(notchDepthPx) {
+        GenericShape { size, _ ->
+            moveTo(0f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width, size.height)
+            lineTo(size.width / 2f, size.height - notchDepthPx)
+            lineTo(0f, size.height)
+            close()
+        }
+    }
+    Box(
+        modifier = modifier
+            .padding(end = 2.dp)
+            .size(width = 32.dp, height = 40.dp)
+            .semantics { contentDescription = "Saved" }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 12.dp, height = 16.dp)
+                .background(color = primaryColor, shape = ribbonShape),
+        )
+    }
 }
