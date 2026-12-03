@@ -78,10 +78,8 @@ fun EntryDetailBottomSheet(
     val moveToFolderAction = onMoveToFolder ?: { folderId: Long? -> bookmarksState.moveToFolder(entry.id, folderId) }
 
     var showFolderPicker by remember { mutableStateOf(false) }
-    var showNewFolderDialog by remember { mutableStateOf(false) }
     var showNoteDialog by remember { mutableStateOf(false) }
     var noteInput by remember(currentSavedInfo?.note) { mutableStateOf(currentSavedInfo?.note.orEmpty()) }
-    var newFolderName by remember { mutableStateOf("") }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -501,26 +499,14 @@ fun EntryDetailBottomSheet(
     }
 
     if (showFolderPicker) {
-        EntryFolderPickerDialog(
+        MoveToFolderSheet(
+            siteCount = 1,
             folders = bookmarksState.folders,
+            counts = bookmarksState.folderCounts,
+            currentFolderIds = listOf(currentSavedInfo?.folderId),
             onDismiss = { showFolderPicker = false },
-            onSelectFolder = { folderId -> moveToFolderAction(folderId); showFolderPicker = false },
-            onCreateNewFolder = { showFolderPicker = false; newFolderName = ""; showNewFolderDialog = true },
-        )
-    }
-
-    if (showNewFolderDialog) {
-        EntryNewFolderDialog(
-            folderName = newFolderName,
-            onFolderNameChange = { newFolderName = it },
-            onDismiss = { showNewFolderDialog = false },
-            onConfirm = {
-                val trimmed = newFolderName.trim()
-                if (trimmed.isNotEmpty()) {
-                    bookmarksState.createFolder(trimmed) { createdFolder -> moveToFolderAction(createdFolder.id) }
-                }
-                showNewFolderDialog = false
-            },
+            onMove = { folderId -> moveToFolderAction(folderId) },
+            onCreateAndMove = { name -> bookmarksState.createFolder(name) { created -> moveToFolderAction(created.id) } },
         )
     }
 

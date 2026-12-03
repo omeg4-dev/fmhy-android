@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
@@ -24,10 +21,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -39,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.omeg4dev.fmhy.data.link.PasteLinks
 import io.github.omeg4dev.fmhy.data.model.Entry
-import io.github.omeg4dev.fmhy.data.user.Folder
 
 /** Primary Open / Copy / Share / Save action row in [EntryDetailBottomSheet] for single-site entries. */
 @Composable
@@ -326,83 +320,6 @@ internal fun EntryAltActions(
             )
         }
     }
-}
-
-/** Dialog for moving an entry to an existing folder or prompting to create a new one. */
-@Composable
-internal fun EntryFolderPickerDialog(
-    folders: List<Folder>,
-    onDismiss: () -> Unit,
-    onSelectFolder: (Long?) -> Unit,
-    onCreateNewFolder: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Move to folder") },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                ListItem(
-                    headlineContent = { Text("No folder") },
-                    modifier = Modifier.clickable {
-                        onSelectFolder(null)
-                    }
-                )
-                folders.forEach { folder ->
-                    ListItem(
-                        headlineContent = { Text(folder.name) },
-                        modifier = Modifier.clickable {
-                            onSelectFolder(folder.id)
-                        }
-                    )
-                }
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                ListItem(
-                    headlineContent = { Text("+ New folder…", color = MaterialTheme.colorScheme.primary) },
-                    modifier = Modifier.clickable {
-                        onCreateNewFolder()
-                    }
-                )
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
-}
-
-/** Dialog for creating a new bookmark folder. */
-@Composable
-internal fun EntryNewFolderDialog(
-    folderName: String,
-    onFolderNameChange: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("New folder") },
-        text = {
-            OutlinedTextField(
-                value = folderName,
-                onValueChange = onFolderNameChange,
-                label = { Text("Folder name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                enabled = folderName.isNotBlank()
-            ) {
-                Text("Create")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
 }
 
 /** Dialog for editing the personal note on an entry. */

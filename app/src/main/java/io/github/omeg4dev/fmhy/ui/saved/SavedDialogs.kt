@@ -1,6 +1,5 @@
 package io.github.omeg4dev.fmhy.ui.saved
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -12,8 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -34,46 +31,6 @@ import io.github.omeg4dev.fmhy.data.model.Entry
 import io.github.omeg4dev.fmhy.data.user.Folder
 import io.github.omeg4dev.fmhy.ui.common.EntryRow
 import io.github.omeg4dev.fmhy.ui.common.sectionDisplayTitle
-
-@Composable
-internal fun CreateFolderDialog(
-    onDismiss: () -> Unit,
-    onCreate: (String) -> Unit,
-) {
-    var folderName by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("New folder") },
-        text = {
-            OutlinedTextField(
-                value = folderName,
-                onValueChange = { folderName = it },
-                label = { Text("Folder name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val trimmed = folderName.trim()
-                    if (trimmed.isNotEmpty()) {
-                        onCreate(trimmed)
-                    }
-                    onDismiss()
-                },
-                enabled = folderName.isNotBlank(),
-            ) {
-                Text("Create")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
-}
 
 @Composable
 internal fun RenameFolderDialog(
@@ -165,58 +122,6 @@ internal fun ClearHistoryDialog(
             }
         },
     )
-}
-
-@Composable
-internal fun MoveToFolderDialog(
-    folders: List<Folder>,
-    onDismiss: () -> Unit,
-    onSelectFolder: (Long?) -> Unit,
-    onCreateAndMove: (String) -> Unit,
-) {
-    var showNewFolder by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Move to folder") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                ListItem(
-                    headlineContent = { Text("No folder") },
-                    modifier = Modifier.clickable { onSelectFolder(null) },
-                )
-                folders.forEach { folder ->
-                    ListItem(
-                        headlineContent = { Text(folder.name) },
-                        modifier = Modifier.clickable { onSelectFolder(folder.id) },
-                    )
-                }
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                ListItem(
-                    headlineContent = { Text("+ New folder…", color = MaterialTheme.colorScheme.primary) },
-                    modifier = Modifier.clickable { showNewFolder = true },
-                )
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        },
-    )
-
-    if (showNewFolder) {
-        CreateFolderDialog(
-            onDismiss = { showNewFolder = false },
-            onCreate = { name ->
-                showNewFolder = false
-                onCreateAndMove(name)
-            },
-        )
-    }
 }
 
 @Composable

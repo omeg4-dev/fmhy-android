@@ -41,6 +41,7 @@ import io.github.omeg4dev.fmhy.data.search.SearchEngine as DatasetSearchEngine
 import io.github.omeg4dev.fmhy.ui.common.BookmarksState
 import io.github.omeg4dev.fmhy.ui.common.Motion
 import io.github.omeg4dev.fmhy.ui.common.SavedInfo
+import io.github.omeg4dev.fmhy.ui.common.folderSiteCounts
 import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
 import io.github.omeg4dev.fmhy.work.VpnPolicy
 import kotlinx.coroutines.CancellationException
@@ -278,6 +279,7 @@ internal fun rememberBrowserScreenScope(
             savedIds = savedIds,
             toggle = { entry -> scope.launch { bookmarksRepository.toggle(entry, entry.headingPath) } },
             folders = folderList,
+            folderCounts = folderSiteCounts(bookmarkList.map { it.folderId }),
             savedInfo = { id ->
                 byId[id]?.let { SavedInfo(it.folderId, it.folderId?.let { f -> folderMap[f] }, it.note) }
             },

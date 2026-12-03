@@ -48,11 +48,13 @@ import io.github.omeg4dev.fmhy.di.AppContainer
 import io.github.omeg4dev.fmhy.nav.LocalAppNav
 import io.github.omeg4dev.fmhy.nav.LocalBottomBarPadding
 import io.github.omeg4dev.fmhy.nav.Tab
+import io.github.omeg4dev.fmhy.ui.common.CreateFolderDialog
 import io.github.omeg4dev.fmhy.ui.common.CriticalNoteDialog
 import io.github.omeg4dev.fmhy.ui.common.CrossfadeContent
 import io.github.omeg4dev.fmhy.ui.common.EmptyState
 import io.github.omeg4dev.fmhy.ui.common.EntryDetailSheetHost
 import io.github.omeg4dev.fmhy.ui.common.LocalSnackbarHost
+import io.github.omeg4dev.fmhy.ui.common.MoveToFolderSheet
 import io.github.omeg4dev.fmhy.ui.common.SectionNamePrefs
 import io.github.omeg4dev.fmhy.ui.common.SkeletonRows
 import io.github.omeg4dev.fmhy.ui.common.UnsafeWarningDialog
@@ -576,19 +578,25 @@ fun SavedScreen(
     }
 
     moveTargetIds?.let { targetIds ->
-        MoveToFolderDialog(
+        val currentFolderIds = remember(targetIds, state.items) {
+            val byId = state.items.associateBy { it.bookmark.entryId }
+            targetIds.mapNotNull { byId[it] }.map { it.bookmark.folderId }
+        }
+        val counts = remember(state.folderCounts, state.unfiledCount) {
+            buildMap<Long?, Int> { putAll(state.folderCounts); put(null, state.unfiledCount) }
+        }
+        MoveToFolderSheet(
+            siteCount = targetIds.size,
             folders = state.folders,
+            counts = counts,
+            currentFolderIds = currentFolderIds,
             onDismiss = { moveTargetIds = null },
-            onSelectFolder = { folderId ->
+            onMove = { folderId ->
                 viewModel.moveToFolder(targetIds, folderId)
-                moveTargetIds = null
                 if (selectionMode) exitSelection()
             },
             onCreateAndMove = { name ->
-                viewModel.createFolder(name) { created ->
-                    viewModel.moveToFolder(targetIds, created.id)
-                }
-                moveTargetIds = null
+                viewModel.createFolder(name) { created -> viewModel.moveToFolder(targetIds, created.id) }
                 if (selectionMode) exitSelection()
             },
         )

@@ -47,6 +47,7 @@ data class SavedUiState(
     val items: List<SavedEntryItem> = emptyList(),
     val folders: List<Folder> = emptyList(),
     val folderCounts: Map<Long, Int> = emptyMap(),
+    val unfiledCount: Int = 0,
     val historyGroups: List<HistoryGroup> = emptyList(),
     val keepHistory: Boolean = true,
     val sort: SavedSort = SavedSort.RECENT,
@@ -92,6 +93,7 @@ class SavedViewModel(
         val folderCounts = bookmarks.groupBy { it.folderId }
             .mapNotNull { (fid, list) -> fid?.let { it to list.size } }
             .toMap()
+        val unfiledCount = bookmarks.count { it.folderId == null }
 
         val dbIds = bookmarks.filter { it.sectionId != NSFW_SECTION_ID }.map { it.entryId }
         val dbLiveMap = if (store.isAvailable && dbIds.isNotEmpty()) {
@@ -165,6 +167,7 @@ class SavedViewModel(
             items = items,
             folders = folders,
             folderCounts = folderCounts,
+            unfiledCount = unfiledCount,
             historyGroups = historyGroups,
             keepHistory = prefs.data.keepHistory,
             sort = prefs.savedView.sort,

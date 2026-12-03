@@ -23,6 +23,7 @@ class BookmarksState(
     val savedIds: Set<String> = emptySet(),
     val toggle: (Entry) -> Unit = {},
     val folders: List<Folder> = emptyList(),
+    val folderCounts: Map<Long?, Int> = emptyMap(),
     val savedInfo: (String) -> SavedInfo? = { null },
     val setNote: (entryId: String, note: String) -> Unit = { _, _ -> },
     val moveToFolder: (entryId: String, folderId: Long?) -> Unit = { _, _ -> },

@@ -3,6 +3,7 @@ package io.github.omeg4dev.fmhy
 import android.app.Activity
 import io.github.omeg4dev.fmhy.ui.common.LocalPasteDecoder
 import io.github.omeg4dev.fmhy.ui.common.PasteDecodeUi
+import io.github.omeg4dev.fmhy.ui.common.folderSiteCounts
 import io.github.omeg4dev.fmhy.ui.common.rememberPasteDecoder
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -401,6 +402,7 @@ fun MainNavigation(intentFlow: SharedFlow<Intent>? = null) {
                 }
             },
             folders = foldersList,
+            folderCounts = folderSiteCounts(bookmarksList.map { it.folderId }),
             savedInfo = { entryId ->
                 val b = bookmarkMap[entryId] ?: return@BookmarksState null
                 SavedInfo(
