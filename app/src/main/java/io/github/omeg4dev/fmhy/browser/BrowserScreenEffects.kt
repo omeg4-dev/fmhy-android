@@ -116,6 +116,17 @@ internal fun BrowserScreenScope.BrowserScreenEffects() {
         }
     }
 
+    // Download-started top banner
+    LaunchedEffect(hooks) {
+        hooks?.downloadStartedNotice?.collect { notice ->
+            downloadBannerState.show(notice)
+        }
+    }
+
+    LaunchedEffect(downloadBannerState.generation) {
+        downloadBannerState.autoHide()
+    }
+
     // Snackbars emitted by shield hooks
     LaunchedEffect(hooks) {
         hooks?.snackbarFlow?.collect { event ->

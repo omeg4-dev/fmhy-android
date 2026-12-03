@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -25,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
@@ -36,6 +39,7 @@ import io.github.omeg4dev.fmhy.data.ToolbarPosition
 import io.github.omeg4dev.fmhy.data.search.SearchEngine as DatasetSearchEngine
 import io.github.omeg4dev.fmhy.ui.common.AppHaptics
 import io.github.omeg4dev.fmhy.ui.common.LocalBookmarks
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -146,6 +150,32 @@ fun BrowserScreen(
                             .padding(bottom = 12.dp)
                             .onSizeChanged { blockedBarHeightPx = it.height }
                             .zIndex(4f),
+                    )
+                }
+
+                // Download-started banner
+                // Below the top toolbar while it shows; the offset follows its scroll-away in the layout phase.
+                if (!isInPip && customView == null) {
+                    DownloadStartedPill(
+                        notice = downloadBannerState.current,
+                        onShow = {
+                            showDownloadsSheet = true
+                            downloadBannerState.dismiss()
+                        },
+                        onDismiss = { downloadBannerState.dismiss() },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .zIndex(15f)
+                            .statusBarsPadding()
+                            .padding(top = 8.dp)
+                            .offset {
+                                val visibleBarPx = if (isTopBar) {
+                                    (totalBarHeightPx + toolbarTranslation.value).coerceAtLeast(0f)
+                                } else {
+                                    0f
+                                }
+                                IntOffset(0, visibleBarPx.roundToInt())
+                            },
                     )
                 }
 

@@ -152,6 +152,7 @@ internal fun rememberBrowserScreenScope(
 
     val hooks = browserHooks as? DefaultBrowserHooks
     val snackbarHostState = remember { SnackbarHostState() }
+    val downloadBannerState = remember { DownloadStartedBannerState() }
     val view = LocalView.current
     val blockedStates = remember { mutableStateMapOf<Long, BlockedBarState>() }
     fun stateFor(tabId: Long): BlockedBarState = blockedStates.getOrPut(tabId) { BlockedBarState() }
@@ -427,6 +428,7 @@ internal fun rememberBrowserScreenScope(
         isSaved = isSaved,
         hooks = hooks,
         snackbarHostState = snackbarHostState,
+        downloadBannerState = downloadBannerState,
         view = view,
         blockedStates = blockedStates,
         pulseKeyRef = pulseKeyRef,

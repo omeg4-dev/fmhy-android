@@ -5,7 +5,6 @@ package io.github.omeg4dev.fmhy.browser
 import android.content.Context
 import io.github.omeg4dev.fmhy.FmhyApp
 import io.github.omeg4dev.fmhy.browser.download.DownloadOffer
-import io.github.omeg4dev.fmhy.browser.download.DownloadOfferText
 import io.github.omeg4dev.fmhy.browser.download.DownloadRequest
 import io.github.omeg4dev.fmhy.browser.download.DownloadSourceStatus
 import io.github.omeg4dev.fmhy.browser.download.NewDownload
@@ -137,11 +136,7 @@ internal fun DefaultBrowserHooks.onDownloadStartImpl(
                 )
             )
             downloadStarted.tryEmit(Unit)
-            snackbarFlow.tryEmit(
-                BrowserSnackbarEvent(
-                    message = DownloadOfferText.started(offer.fileName, offer.waitsForWifi)
-                )
-            )
+            downloadStartedNotice.tryEmit(DownloadStartedNotice(offer.fileName, offer.waitsForWifi))
         }
     }
 }
@@ -249,10 +244,8 @@ fun DefaultBrowserHooks.confirmDownload(offer: DownloadOffer, allowMobile: Boole
         )
         downloadStarted.tryEmit(Unit)
     }
-    snackbarFlow.tryEmit(
-        BrowserSnackbarEvent(
-            message = DownloadOfferText.started(offer.fileName, offer.waitsForWifi && !allowMobile)
-        )
+    downloadStartedNotice.tryEmit(
+        DownloadStartedNotice(offer.fileName, offer.waitsForWifi && !allowMobile)
     )
 }
 

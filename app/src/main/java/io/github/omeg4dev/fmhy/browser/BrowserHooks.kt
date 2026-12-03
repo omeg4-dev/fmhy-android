@@ -147,6 +147,7 @@ class DefaultBrowserHooks(
     }
     var pendingDownload by mutableStateOf<DownloadOffer?>(null)
     val downloadStarted = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val downloadStartedNotice = MutableSharedFlow<DownloadStartedNotice>(extraBufferCapacity = 4)
     internal var appContext: Context? = null
     var pendingExternalAppDialog by mutableStateOf<ExternalAppDialogState?>(null)
     var customView by mutableStateOf<View?>(null)

@@ -97,6 +97,7 @@ internal data class BrowserScreenScope(
     val isSaved: Boolean,
     val hooks: DefaultBrowserHooks?,
     val snackbarHostState: SnackbarHostState,
+    val downloadBannerState: DownloadStartedBannerState,
     val view: View,
     val blockedStates: SnapshotStateMap<Long, BlockedBarState>,
     val pulseKeyRef: MutableIntState,
