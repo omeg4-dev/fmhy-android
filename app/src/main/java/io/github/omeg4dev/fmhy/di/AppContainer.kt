@@ -41,6 +41,7 @@ import io.github.omeg4dev.fmhy.browser.recreateAllWebViews
 import io.github.omeg4dev.fmhy.browser.download.DownloadChecks
 import io.github.omeg4dev.fmhy.browser.download.DownloadController
 import io.github.omeg4dev.fmhy.browser.download.HopChecker
+import io.github.omeg4dev.fmhy.browser.download.RedirectTracer
 import io.github.omeg4dev.fmhy.browser.download.VtSiteChecks
 import io.github.omeg4dev.fmhy.browser.adblock.AdblockService
 import io.github.omeg4dev.fmhy.browser.adblock.DefaultAdblockUpdater
@@ -147,6 +148,7 @@ interface AppContainer : OnboardingActions {
     val updateController: io.github.omeg4dev.fmhy.update.UpdateController get() = io.github.omeg4dev.fmhy.update.NoOpUpdateController
     val downloads: DownloadController get() = error("Not supported")
     val checks: DownloadChecks get() = error("Not supported")
+    val redirectTracer: RedirectTracer get() = error("Not supported")
     val vtChecks: VtSiteChecks get() = error("Not supported")
     val firstWikiNeedsMobilePermission: MutableStateFlow<Boolean> get() = MutableStateFlow(false)
     val isSyncWaitingForWifi: MutableStateFlow<Boolean> get() = MutableStateFlow(false)
@@ -478,6 +480,10 @@ class DefaultAppContainer(
         io.github.omeg4dev.fmhy.update.createUpdateController(context, appScope, okHttpClient, settingsRepository, networkMonitor)
     }
 
+    private val hopChecker: HopChecker by lazy {
+        HopChecker.from(safeGuard)
+    }
+
     override val downloads by lazy {
         DownloadController(
             context.applicationContext,
@@ -487,7 +493,7 @@ class DefaultAppContainer(
             networkMonitor,
             settingsRepository,
             checks,
-            hopChecker = HopChecker.from(safeGuard),
+            hopChecker = hopChecker,
         )
     }
 
@@ -497,6 +503,14 @@ class DefaultAppContainer(
             appScope,
             okHttpClient,
             settingsRepository,
+        )
+    }
+
+    override val redirectTracer: RedirectTracer by lazy {
+        RedirectTracer(
+            baseClient = okHttpClient,
+            checker = hopChecker,
+            statusOf = { url -> if (datasetStore.isAvailable) safeGuard.check(url).status else null },
         )
     }
 

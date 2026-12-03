@@ -32,4 +32,17 @@ class CheckLogicTest {
         assertEquals(listOf("Privacy", "Adblocking"), matchBreadcrumb("Privacy", "Adblocking"))
         assertEquals(listOf("A", "B"), matchBreadcrumb(null, "A > B"))
     }
+
+    @Test fun breadcrumbCollapsesRepeatedHeadings() {
+        assertEquals(
+            listOf("Developer Tools", "Git Tools"),
+            matchBreadcrumb("Developer Tools", "Developer Tools > Developer Tools > Git Tools"),
+        )
+        assertEquals(listOf("A", "b", "A"), matchBreadcrumb(null, "A > b > B > A"))
+        // Real dataset separator
+        assertEquals(
+            listOf("Developer Tools", "Git Tools"),
+            matchBreadcrumb("Developer Tools", "Developer Tools \u203A Developer Tools \u203A Git Tools"),
+        )
+    }
 }

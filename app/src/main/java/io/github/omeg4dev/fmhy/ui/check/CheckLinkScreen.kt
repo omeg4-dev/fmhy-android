@@ -2,6 +2,7 @@ package io.github.omeg4dev.fmhy.ui.check
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,16 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Dangerous
-import androidx.compose.material.icons.filled.Domain
-import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,35 +48,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
-import io.github.omeg4dev.fmhy.SectionNavKey
-import io.github.omeg4dev.fmhy.data.model.Entry
-import io.github.omeg4dev.fmhy.nav.LocalAppNavOrNull
-import io.github.omeg4dev.fmhy.nav.Tab
-import io.github.omeg4dev.fmhy.ui.common.Motion
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.omeg4dev.fmhy.SectionNavKey
+import io.github.omeg4dev.fmhy.SettingsPage
+import io.github.omeg4dev.fmhy.SettingsPageNavKey
+import io.github.omeg4dev.fmhy.data.model.Entry
 import io.github.omeg4dev.fmhy.data.safety.SafeGuard
 import io.github.omeg4dev.fmhy.data.safety.SafetyStatus
-import io.github.omeg4dev.fmhy.data.safety.Verdict
 import io.github.omeg4dev.fmhy.di.AppContainer
-import io.github.omeg4dev.fmhy.ui.common.EmptyState
-import io.github.omeg4dev.fmhy.ui.common.displayTitle
-import io.github.omeg4dev.fmhy.ui.common.UnsafeWarningDialog
+import io.github.omeg4dev.fmhy.nav.LocalAppNavOrNull
+import io.github.omeg4dev.fmhy.nav.Tab
 import io.github.omeg4dev.fmhy.ui.common.CriticalNoteDialog
+import io.github.omeg4dev.fmhy.ui.common.EmptyState
+import io.github.omeg4dev.fmhy.ui.common.Motion
+import io.github.omeg4dev.fmhy.ui.common.UnsafeWarningDialog
+import io.github.omeg4dev.fmhy.ui.common.displayTitle
 import io.github.omeg4dev.fmhy.ui.common.enterStagger
 import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
 import io.github.omeg4dev.fmhy.ui.common.rememberLinkOpener
 import java.net.URI
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -116,16 +109,22 @@ fun CheckLinkScreen(
     val haptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
 
+    val run = remember { LinkCheckRun(coroutineScope, linkCheckDeps(container)) }
+    val runState by run.state.collectAsStateWithLifecycle()
+    val datasetChanges by container.datasetStore.changes.collectAsStateWithLifecycle()
+    val datasetAvailable = remember(datasetChanges) { container.datasetStore.isAvailable }
+
     var query by rememberSaveable { mutableStateOf(initialQuery) }
-    var verdict by remember { mutableStateOf<Verdict?>(null) }
     var sectionTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var alternatives by remember { mutableStateOf<List<Entry>>(emptyList()) }
     val nav = LocalAppNavOrNull.current
-    var isChecking by remember { mutableStateOf(false) }
 
     var clipboardHost by remember { mutableStateOf<String?>(null) }
     var clipboardUrl by remember { mutableStateOf<String?>(null) }
 
     var recentChecks by remember { mutableStateOf<List<RecentCheck>>(emptyList()) }
+
+    val verdict = (runState.fmhy as? StepState.Done)?.value
 
     // Load recent checks from UserStore
     LaunchedEffect(Unit) {
@@ -165,30 +164,36 @@ fun CheckLinkScreen(
         }
     }
 
+    fun triggerVerdictHaptics(status: SafetyStatus) {
+        when (status) {
+            SafetyStatus.FMHY_SITE,
+            SafetyStatus.STARRED,
+            SafetyStatus.LISTED,
+            SafetyStatus.DOMAIN_LISTED -> haptics.success()
+            SafetyStatus.UNSAFE,
+            SafetyStatus.POTENTIALLY_UNSAFE -> haptics.error()
+            else -> haptics.tick()
+        }
+    }
+
     fun runImmediateCheck(targetUrl: String) {
         val trimmed = targetUrl.trim()
         if (trimmed.isEmpty()) {
-            verdict = null
-            isChecking = false
+            run.clear()
             return
         }
         if (!container.datasetStore.isAvailable) return
 
+        run.deliberate(trimmed)
         coroutineScope.launch {
-            isChecking = true
-            val v = container.safeGuard.check(trimmed)
-            verdict = v
-            isChecking = false
-            saveRecentCheck(trimmed, v.status)
-
-            when (v.status) {
-                SafetyStatus.FMHY_SITE,
-                SafetyStatus.STARRED,
-                SafetyStatus.LISTED,
-                SafetyStatus.DOMAIN_LISTED -> haptics.success()
-                SafetyStatus.UNSAFE,
-                SafetyStatus.POTENTIALLY_UNSAFE -> haptics.error()
-                else -> haptics.tick()
+            val doneState = run.state.first { state ->
+                state.input != trimmed ||
+                    (state.fmhy is StepState.Done && state.fmhy.value.input == trimmed)
+            }
+            if (doneState.input == trimmed && doneState.fmhy is StepState.Done) {
+                val v = doneState.fmhy.value
+                saveRecentCheck(trimmed, v.status)
+                triggerVerdictHaptics(v.status)
             }
         }
     }
@@ -228,36 +233,58 @@ fun CheckLinkScreen(
     }
 
     // Section titles for the "Section > heading" breadcrumbs
-    LaunchedEffect(container.datasetStore.isAvailable) {
-        if (container.datasetStore.isAvailable) {
+    LaunchedEffect(datasetAvailable) {
+        if (datasetAvailable) {
             try {
                 sectionTitles = container.datasetStore.sections().associate { it.id to it.displayTitle }
             } catch (_: Exception) {}
         }
     }
 
-    // A link handed in by share/intent counts as a deliberate check: save it to the history.
-    LaunchedEffect(initialQuery) {
-        if (initialQuery.isNotBlank() && container.datasetStore.isAvailable) {
-            val v = container.safeGuard.check(initialQuery.trim())
-            saveRecentCheck(initialQuery.trim(), v.status)
+    // A link handed in by share/intent counts as a deliberate check: run all steps and save history.
+    var initialChecked by rememberSaveable(initialQuery) { mutableStateOf(false) }
+    LaunchedEffect(initialQuery, datasetAvailable) {
+        val trimmed = initialQuery.trim()
+        if (!initialChecked && trimmed.isNotEmpty() && datasetAvailable) {
+            initialChecked = true
+            runImmediateCheck(trimmed)
         }
     }
 
-    // While typing, check debounced 400 ms. Typing stages are never saved to the history; only
-    // Go / Check / a recent item / "check host" / a shared link do that.
-    LaunchedEffect(query) {
+    // While typing, check FMHY debounced 400 ms. Typing stages never trigger network steps or save
+    // history; only deliberate checks (Go / Check / Paste / recent / "check host" / shared link) do.
+    LaunchedEffect(query, datasetAvailable) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
-            verdict = null
-            isChecking = false
+            run.clear()
             return@LaunchedEffect
         }
         delay(400)
-        if (container.datasetStore.isAvailable) {
-            isChecking = true
-            verdict = container.safeGuard.check(trimmed)
-            isChecking = false
+        val cur = run.state.value
+        if (trimmed == cur.input && cur.deliberate) return@LaunchedEffect
+        if (datasetAvailable) {
+            run.typed(trimmed)
+        }
+    }
+
+    // Alternatives from the same heading for STARRED/LISTED/FMHY_SITE matches
+    val primaryMatch = verdict?.matches?.firstOrNull()
+    val allowAlternatives = verdict?.status == SafetyStatus.STARRED ||
+        verdict?.status == SafetyStatus.LISTED ||
+        verdict?.status == SafetyStatus.FMHY_SITE
+    LaunchedEffect(primaryMatch?.id, allowAlternatives, datasetAvailable) {
+        val m = primaryMatch
+        alternatives = if (m == null || !allowAlternatives || !datasetAvailable) {
+            emptyList()
+        } else {
+            try {
+                container.datasetStore.entriesForSection(m.sectionId)
+                    .filter { it.headingId == m.headingId && it.id != m.id }
+                    .sortedWith(compareByDescending<Entry> { it.tier.value }.thenBy { it.ord })
+                    .take(5)
+            } catch (_: Exception) {
+                emptyList()
+            }
         }
     }
 
@@ -359,7 +386,7 @@ fun CheckLinkScreen(
             }
 
             // Status: dataset not ready
-            if (!container.datasetStore.isAvailable) {
+            if (!datasetAvailable) {
                 Spacer(Modifier.height(16.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -379,29 +406,45 @@ fun CheckLinkScreen(
             // Dimmed + slim progress bar while the next check is pending.
             val shown = verdict
             if (shown != null) {
-                val pending = isChecking || query.trim() != shown.input.trim()
+                val pending = runState.fmhy is StepState.Running ||
+                    runState.input.trim() != shown.input.trim() ||
+                    query.trim() != shown.input.trim()
                 val dim by animateFloatAsState(
                     targetValue = if (pending) 0.55f else 1f,
                     animationSpec = Motion.standard(Motion.SHORT),
                     label = "verdictDim",
                 )
                 Spacer(Modifier.height(16.dp))
-                VerdictCard(
+                CheckResultCard(
+                    state = runState,
                     verdict = shown,
+                    pending = pending,
+                    sectionTitles = sectionTitles,
+                    alternatives = alternatives,
+                    onOpenUrl = { linkOpener.openUrl(it) },
+                    onOpenPrivate = { linkOpener.openUrlPrivate(it) },
+                    onShowSnackbar = onShowSnackbar,
+                    onCheckUrl = { target ->
+                        query = target
+                        runImmediateCheck(target)
+                    },
+                    onOpenMatch = if (nav != null) ({ e: Entry -> openMatch(e) }) else null,
+                    onSubmitVt = { run.submit() },
+                    onRescanVt = { run.rescan() },
+                    onRetryVt = { run.retryVt() },
+                    onSetupVtKey = {
+                        nav?.push(
+                            SettingsPageNavKey(
+                                page = SettingsPage.DOWNLOADS,
+                                focusSetting = "downloads.virustotal_key",
+                            ),
+                        )
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .enterStagger()
                         .graphicsLayer { alpha = dim },
-                    onOpenUrl = { linkOpener.openUrl(it) },
-                    onShowSnackbar = onShowSnackbar,
-                    onCheckHost = { host ->
-                        query = host
-                        runImmediateCheck(host)
-                    },
-                    sectionTitles = sectionTitles,
-                    onOpenMatch = if (nav != null) ({ e: Entry -> openMatch(e) }) else null,
-                    checking = pending,
                 )
             }
 
@@ -432,17 +475,7 @@ fun CheckLinkScreen(
                             .padding(horizontal = 16.dp),
                     ) {
                         recentChecks.forEach { item ->
-                            val (iconVector, iconTint) = when (item.status) {
-                                SafetyStatus.FMHY_SITE -> Icons.Default.Verified to MaterialTheme.colorScheme.primary
-                                SafetyStatus.STARRED -> Icons.Default.Star to Color(0xFFFFC14D)
-                                SafetyStatus.LISTED -> Icons.Default.CheckCircle to MaterialTheme.colorScheme.secondary
-                                SafetyStatus.DOMAIN_LISTED -> Icons.Default.Domain to MaterialTheme.colorScheme.secondary
-                                SafetyStatus.POTENTIALLY_UNSAFE -> Icons.Default.Warning to Color(0xFFF57C00)
-                                SafetyStatus.UNSAFE -> Icons.Default.Dangerous to MaterialTheme.colorScheme.error
-                                SafetyStatus.SEARCH_ENGINE -> Icons.Default.Search to MaterialTheme.colorScheme.outline
-                                SafetyStatus.NO_DATA -> Icons.AutoMirrored.Filled.HelpOutline to MaterialTheme.colorScheme.outline
-                                SafetyStatus.INVALID -> Icons.Default.LinkOff to MaterialTheme.colorScheme.outline
-                            }
+                            val (iconVector, iconTint) = verdictIconAndTint(item.status)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

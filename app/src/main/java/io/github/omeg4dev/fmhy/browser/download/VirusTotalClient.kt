@@ -277,4 +277,43 @@ class VirusTotalClient(
             )
         }
     }
+
+    suspend fun pollLinkAnalysis(
+        pending: PendingAnalysis,
+        url: String,
+    ): VtPoll = withContext(Dispatchers.IO) {
+        val reportUrl = ScanLinks.linkReport(ScanService.VIRUSTOTAL, url)
+        fun failed(error: ScanError) = VtPoll.Failed(
+            ServiceResult(
+                service = ScanService.VIRUSTOTAL,
+                verdict = ScanVerdict.UNKNOWN,
+                reportUrl = reportUrl,
+                error = error,
+            ),
+        )
+        try {
+            waitRateLimit()
+            val request = newRequestBuilder("https://www.virustotal.com/api/v3/analyses/${pending.analysisId}")
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val body = response.body.string()
+                val error = ScanParsers.errorFor(response.code)
+                if (error != null) return@withContext failed(error)
+
+                val progress = ScanParsers.vtAnalysisProgress(body) ?: return@withContext failed(ScanError.OTHER)
+                if (!progress.completed) {
+                    VtPoll.Running(progress.reported, progress.total)
+                } else {
+                    val result = ScanParsers.vtAnalysis(body, reportUrl)
+                    if (result != null) VtPoll.Done(result) else failed(ScanError.OTHER)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+            failed(ScanError.OFFLINE)
+        }
+    }
 }

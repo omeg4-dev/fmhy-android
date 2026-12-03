@@ -29,6 +29,34 @@ enum class ScanKind {
     LINK,
 }
 
+data class VtEngineHit(
+    val engine: String,
+    val category: String,
+    val result: String?,
+)
+
+data class VtLinkDetails(
+    val malicious: Int,
+    val suspicious: Int,
+    val harmless: Int,
+    val undetected: Int,
+    val flaggedEngines: List<VtEngineHit>,
+    val categories: List<String>,
+    val finalUrl: String?,
+)
+
+data class VtProgress(
+    val reported: Int,
+    val total: Int?,
+    val completed: Boolean,
+)
+
+sealed interface VtPoll {
+    data class Running(val reported: Int, val total: Int?) : VtPoll
+    data class Done(val result: ServiceResult) : VtPoll
+    data class Failed(val result: ServiceResult) : VtPoll
+}
+
 data class ServiceResult(
     val service: ScanService,
     val verdict: ScanVerdict,
@@ -38,6 +66,7 @@ data class ServiceResult(
     val scannedAt: Long? = null,
     val reportUrl: String? = null,
     val error: ScanError? = null,
+    val details: VtLinkDetails? = null,
 )
 
 data class PendingAnalysis(

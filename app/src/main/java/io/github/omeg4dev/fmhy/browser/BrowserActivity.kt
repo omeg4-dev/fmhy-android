@@ -80,6 +80,15 @@ class BrowserActivity : ComponentActivity() {
         val container = (application as FmhyApp).container
         val dataUri = intent?.dataString
         val entryId = intent?.getStringExtra(EXTRA_ENTRY_ID)
+        val privateUrl = if (
+            !dataUri.isNullOrBlank() &&
+            intent?.getBooleanExtra(EXTRA_PRIVATE_TAB, false) == true &&
+            intent?.getBooleanExtra(EXTRA_NEW_TAB_PAGE, false) != true
+        ) {
+            dataUri
+        } else {
+            null
+        }
 
         val hooks = container.browserHooks as? DefaultBrowserHooks
         val showListener: (android.view.View) -> Unit = {
@@ -131,7 +140,16 @@ class BrowserActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch {
-            container.tabManager.restoreTabsIfNeeded(dataUri, entryId)
+            if (privateUrl != null) {
+                container.tabManager.restoreTabsIfNeeded(null, null)
+                container.tabManager.linkQueue.offerOrExecute(
+                    QueuedLink(url = privateUrl, entryId = entryId, newTab = true, isPrivate = true),
+                ) { link, select ->
+                    container.tabManager.openQueuedLink(link, select)
+                }
+            } else {
+                container.tabManager.restoreTabsIfNeeded(dataUri, entryId)
+            }
             if (savedInstanceState == null) handleSwitchExtras(intent)
         }
 
@@ -355,8 +373,9 @@ class BrowserActivity : ComponentActivity() {
         } else {
             val entryId = intent.getStringExtra(EXTRA_ENTRY_ID)
             val newTab = intent.getBooleanExtra(EXTRA_NEW_TAB, true)
+            val isPrivate = intent.getBooleanExtra(EXTRA_PRIVATE_TAB, false)
             container.tabManager.linkQueue.offerOrExecute(
-                QueuedLink(url = url, entryId = entryId, newTab = newTab)
+                QueuedLink(url = url, entryId = entryId, newTab = newTab, isPrivate = isPrivate)
             ) { link, select ->
                 container.tabManager.openQueuedLink(link, select)
             }
@@ -416,11 +435,18 @@ class BrowserActivity : ComponentActivity() {
         const val EXTRA_ENTRY_ID = "entry_id"
         const val EXTRA_NEW_TAB = "new_tab"
 
-        fun intent(context: Context, url: String, entryId: String? = null, newTab: Boolean = true): Intent {
+        fun intent(
+            context: Context,
+            url: String,
+            entryId: String? = null,
+            newTab: Boolean = true,
+            private: Boolean = false,
+        ): Intent {
             return Intent(context, BrowserActivity::class.java).apply {
                 data = Uri.parse(url)
                 putExtra(EXTRA_ENTRY_ID, entryId)
                 putExtra(EXTRA_NEW_TAB, newTab)
+                if (private) putExtra(EXTRA_PRIVATE_TAB, true)
             }
         }
     }

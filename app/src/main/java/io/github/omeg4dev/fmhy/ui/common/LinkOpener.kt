@@ -69,6 +69,7 @@ data class PendingCriticalWarning(
     val url: String,
     val entryId: String?,
     val originBounds: OriginBounds?,
+    val private: Boolean = false,
 )
 
 class LinkOpener(
@@ -95,6 +96,7 @@ class LinkOpener(
         private set
     private var pendingUnsafeEntryId: String? = null
     private var pendingUnsafeBounds: OriginBounds? = null
+    private var pendingUnsafePrivate: Boolean = false
 
     var pendingCriticalWarning by mutableStateOf<PendingCriticalWarning?>(null)
         private set
@@ -137,12 +139,21 @@ class LinkOpener(
         openChecked(url, entryId, originBounds)
     }
 
+    fun openUrlPrivate(url: String) {
+        openChecked(url, private = true)
+    }
+
     fun choosePasteLink(url: String?) {
         pendingPasteChoices = null
         if (url != null) openChecked(url, null)
     }
 
-    private fun openChecked(url: String, entryId: String? = null, originBounds: OriginBounds? = null) {
+    private fun openChecked(
+        url: String,
+        entryId: String? = null,
+        originBounds: OriginBounds? = null,
+        private: Boolean = false,
+    ) {
         coroutineScope.launch {
             val unsafeWarning = settingsRepository.protectionPrefs.first().unsafeWarning
             val reason = if (unsafeWarning && store.isAvailable) store.unsafeReason(url) else null
@@ -151,8 +162,9 @@ class LinkOpener(
                 pendingUnsafeUrl = url
                 pendingUnsafeEntryId = entryId
                 pendingUnsafeBounds = originBounds
+                pendingUnsafePrivate = private
             } else {
-                maybeWarnCritical(url, entryId, originBounds)
+                maybeWarnCritical(url, entryId, originBounds, private)
             }
         }
     }
@@ -161,12 +173,14 @@ class LinkOpener(
         val url = pendingUnsafeUrl
         val entryId = pendingUnsafeEntryId
         val bounds = pendingUnsafeBounds
+        val isPrivate = pendingUnsafePrivate
         pendingUnsafeUrl = null
         pendingUnsafeReason = null
         pendingUnsafeEntryId = null
         pendingUnsafeBounds = null
+        pendingUnsafePrivate = false
         if (url != null) {
-            maybeWarnCritical(url, entryId, bounds)
+            maybeWarnCritical(url, entryId, bounds, isPrivate)
         }
     }
 
@@ -175,13 +189,19 @@ class LinkOpener(
         pendingUnsafeReason = null
         pendingUnsafeEntryId = null
         pendingUnsafeBounds = null
+        pendingUnsafePrivate = false
     }
 
-    private fun maybeWarnCritical(url: String, entryId: String? = null, originBounds: OriginBounds? = null) {
+    private fun maybeWarnCritical(
+        url: String,
+        entryId: String? = null,
+        originBounds: OriginBounds? = null,
+        private: Boolean = false,
+    ) {
         coroutineScope.launch {
             val criticalWarning = settingsRepository.protectionPrefs.first().criticalNoteWarning
             if (!criticalWarning || !store.isAvailable) {
-                openUrlDirectly(url, entryId, originBounds)
+                openUrlDirectly(url, entryId, originBounds, recordHistory = !private, private = private)
                 return@launch
             }
             val note = try {
@@ -190,7 +210,7 @@ class LinkOpener(
                 null
             }
             if (note == null) {
-                openUrlDirectly(url, entryId, originBounds)
+                openUrlDirectly(url, entryId, originBounds, recordHistory = !private, private = private)
                 return@launch
             }
             val hidden = try {
@@ -204,9 +224,10 @@ class LinkOpener(
                     url = url,
                     entryId = entryId,
                     originBounds = originBounds,
+                    private = private,
                 )
             } else {
-                openUrlDirectly(url, entryId, originBounds)
+                openUrlDirectly(url, entryId, originBounds, recordHistory = !private, private = private)
             }
         }
     }
@@ -220,7 +241,13 @@ class LinkOpener(
                     userStore.hideCriticalWarning(pending.note.id, pending.note.hash)
                 } catch (_: Exception) {}
             }
-            openUrlDirectly(pending.url, pending.entryId, pending.originBounds)
+            openUrlDirectly(
+                pending.url,
+                pending.entryId,
+                pending.originBounds,
+                recordHistory = !pending.private,
+                private = pending.private,
+            )
         }
     }
 
@@ -233,9 +260,10 @@ class LinkOpener(
         entryId: String? = null,
         originBounds: OriginBounds? = null,
         recordHistory: Boolean = true,
+        private: Boolean = false,
     ) {
         coroutineScope.launch {
-            if (userStore != null && recordHistory) {
+            if (userStore != null && recordHistory && !private) {
                 try {
                     if (settingsRepository.dataPrefs.first().keepHistory) {
                         val host = try { url.toUri().host?.removePrefix("www.").orEmpty().ifEmpty { url } } catch (_: Exception) { url }
@@ -252,30 +280,15 @@ class LinkOpener(
                 } catch (_: Exception) {}
             }
 
+            if (private) {
+                openInApp(url, entryId, originBounds, private = true)
+                return@launch
+            }
+
             val openWith = settingsRepository.browserPrefs.first().openLinksWith
             val uri = url.toUri()
             when (openWith) {
-                OpenLinksWith.IN_APP -> {
-                    try {
-                        val options = browserOpenOptions(context, originBounds)
-                        val intent = BrowserActivity.intent(context, url, entryId).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                            if (context !is Activity) {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                        }
-                        context.startActivity(intent, options)
-                    } catch (_: Exception) {
-                        try {
-                            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
-                        } catch (_: Exception) {
-                            onShowSnackbar("No browser found to open link")
-                        }
-                    }
-                }
+                OpenLinksWith.IN_APP -> openInApp(url, entryId, originBounds, private = false)
                 OpenLinksWith.EXTERNAL -> {
                     try {
                         val intent = Intent(Intent.ACTION_VIEW, uri).apply {
@@ -306,6 +319,33 @@ class LinkOpener(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private fun openInApp(
+        url: String,
+        entryId: String?,
+        originBounds: OriginBounds?,
+        private: Boolean,
+    ) {
+        try {
+            val options = browserOpenOptions(context, originBounds)
+            val intent = BrowserActivity.intent(context, url, entryId, private = private).apply {
+                addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(intent, options)
+        } catch (_: Exception) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                onShowSnackbar("No browser found to open link")
             }
         }
     }

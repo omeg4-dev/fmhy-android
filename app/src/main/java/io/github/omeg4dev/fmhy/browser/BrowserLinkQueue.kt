@@ -7,6 +7,7 @@ data class QueuedLink(
     val url: String,
     val entryId: String? = null,
     val newTab: Boolean = true,
+    val isPrivate: Boolean = false,
 )
 
 /**

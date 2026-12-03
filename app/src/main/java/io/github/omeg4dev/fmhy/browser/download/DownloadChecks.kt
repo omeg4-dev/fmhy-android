@@ -54,6 +54,7 @@ class DownloadChecks(
     baseClient: OkHttpClient,
     private val settings: SettingsRepository,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val linkPollDelayMs: Long = 5_000L,
 ) {
     val prefs: StateFlow<CheckPrefs> = settings.checkPrefs.stateIn(
         scope,
@@ -181,6 +182,69 @@ class DownloadChecks(
             pollEveryMs = 5_000L,
         )
         return done.copy(services = done.services.map { it.copy(reportUrl = reportUrl) })
+    }
+
+    /** Submits [url] to VirusTotal and polls with live progress callbacks until done, failed, or timed out. */
+    suspend fun submitLinkWithProgress(
+        url: String,
+        onProgress: (reported: Int, total: Int?) -> Unit,
+    ): ServiceResult {
+        val reportUrl = ScanLinks.linkReport(ScanService.VIRUSTOTAL, url)
+        val vt = client(ScanService.VIRUSTOTAL) as VirusTotalClient
+        val pending = try {
+            vt.submitLink(url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ScanException) {
+            return ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.UNKNOWN, reportUrl = reportUrl, error = e.error)
+        } catch (e: Exception) {
+            return ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.UNKNOWN, reportUrl = reportUrl, error = errorOf(e))
+        }
+
+        val maxWaitMs = 20 * 60 * 1000L
+        val start = clock()
+        while (true) {
+            if (clock() - start >= maxWaitMs) {
+                return ServiceResult(
+                    service = ScanService.VIRUSTOTAL,
+                    verdict = ScanVerdict.UNKNOWN,
+                    detail = "VirusTotal is taking longer than usual.",
+                    reportUrl = reportUrl,
+                    error = null,
+                )
+            }
+            val poll = try {
+                vt.pollLinkAnalysis(pending, url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.UNKNOWN, reportUrl = reportUrl, error = errorOf(e))
+            }
+            when (poll) {
+                is VtPoll.Running -> {
+                    onProgress(poll.reported, poll.total)
+                    if (clock() - start >= maxWaitMs) {
+                        return ServiceResult(
+                            service = ScanService.VIRUSTOTAL,
+                            verdict = ScanVerdict.UNKNOWN,
+                            detail = "VirusTotal is taking longer than usual.",
+                            reportUrl = reportUrl,
+                            error = null,
+                        )
+                    }
+                    delay(linkPollDelayMs)
+                }
+                is VtPoll.Done -> {
+                    val full = guarded(ScanService.VIRUSTOTAL) { vt.lookupLink(url) }
+                    return if (full != null && full.error == null && full.verdict != ScanVerdict.UNKNOWN) {
+                        full
+                    } else {
+                        poll.result
+                    }
+                }
+                is VtPoll.Failed -> return poll.result
+            }
+        }
     }
 
     suspend fun awaitPending(result: ScanResult, pollEveryMs: Long = 30_000L): ScanResult {

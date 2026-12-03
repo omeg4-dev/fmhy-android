@@ -8,6 +8,12 @@ import org.junit.Test
 class BrowserLinkQueueTest {
 
     @Test
+    fun queuedLink_isPrivateDefaultsFalse() {
+        val link = QueuedLink("https://example.com")
+        assertFalse(link.isPrivate)
+    }
+
+    @Test
     fun singleLink_beforeRestore_isDrainedWithSelectTrue() {
         val queue = BrowserLinkQueue()
         assertFalse(queue.isRestored.get())

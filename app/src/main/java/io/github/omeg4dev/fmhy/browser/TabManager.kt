@@ -392,7 +392,7 @@ class TabManager(
     }
 
     fun openQueuedLink(link: QueuedLink, select: Boolean) {
-        if (!link.newTab) {
+        if (!link.newTab && !link.isPrivate) {
             val existing = findTabByUrl(link.url)
             if (existing != null) {
                 if (select) {
@@ -401,7 +401,7 @@ class TabManager(
                 return
             }
         }
-        openTab(url = link.url, entryId = link.entryId, isPrivate = false, select = select)
+        openTab(url = link.url, entryId = link.entryId, isPrivate = link.isPrivate, select = select)
     }
 
     fun getTabRecord(tabId: Long): TabRecord? = synchronized(records) {

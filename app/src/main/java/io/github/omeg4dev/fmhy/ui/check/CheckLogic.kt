@@ -20,11 +20,14 @@ fun pruneRecentChecks(items: List<RecentCheck>): List<RecentCheck> {
     return kept
 }
 
-/** Breadcrumb parts "Section > heading > ..." without repeating the section title. */
+/** Breadcrumb parts "Section > heading > ..." without repeating a title ("Dev Tools > Dev Tools > Git"). */
 fun matchBreadcrumb(sectionTitle: String?, headingPath: String): List<String> {
-    val parts = headingPath.split(">").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+    // The dataset joins headings with "›" (schema/dataset.sql); older paths and tests use ">".
+    val parts = headingPath.split('>', '\u203A').map { it.trim() }.filter { it.isNotEmpty() }
     val section = sectionTitle?.trim().orEmpty()
-    if (section.isEmpty()) return parts
-    if (parts.firstOrNull()?.equals(section, ignoreCase = true) == true) parts.removeAt(0)
-    return listOf(section) + parts
+    val all = if (section.isEmpty()) parts else listOf(section) + parts
+    return all.fold(mutableListOf()) { acc, part ->
+        if (acc.lastOrNull()?.equals(part, ignoreCase = true) != true) acc += part
+        acc
+    }
 }

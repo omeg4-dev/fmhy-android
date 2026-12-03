@@ -227,5 +227,200 @@ class ScanParsersTest {
         assertNull(ScanParsers.vtAnalysis(emptyObj, "https://report"))
         assertNull(ScanParsers.haQuickScanId(emptyObj))
         assertNull(ScanParsers.haQuickScan(emptyObj, "https://report"))
+        assertNull(ScanParsers.vtAnalysisProgress(malformed))
+        assertNull(ScanParsers.vtAnalysisProgress(emptyObj))
+    }
+
+    @Test
+    fun testVtReportDetailsSortingCategoriesAndFinalUrl() {
+        val json = """
+            {
+                "data": {
+                    "attributes": {
+                        "last_analysis_stats": {
+                            "malicious": 1,
+                            "suspicious": 1,
+                            "harmless": 1,
+                            "undetected": 0
+                        },
+                        "last_analysis_results": {
+                            "engine_b": {
+                                "category": "suspicious",
+                                "result": "pup",
+                                "engine_name": "B"
+                            },
+                            "engine_a": {
+                                "category": "malicious",
+                                "result": "phishing",
+                                "engine_name": "a"
+                            },
+                            "engine_h": {
+                                "category": "harmless",
+                                "result": "clean",
+                                "engine_name": "Harmless"
+                            }
+                        },
+                        "categories": {
+                            "Forcepoint": "shopping",
+                            "BitDefender": "Phishing",
+                            "Sophos": "shopping",
+                            "Webroot": "Shopping ",
+                            "EmptyVendor": "   "
+                        },
+                        "last_final_url": "https://final.example.org/landing",
+                        "last_analysis_date": 1700000300
+                    }
+                }
+            }
+        """.trimIndent()
+        val res = ScanParsers.vtReport(json, "https://report")
+        assertNotNull(res)
+        val details = res!!.details
+        assertNotNull(details)
+        assertEquals(1, details!!.malicious)
+        assertEquals(1, details.suspicious)
+        assertEquals(1, details.harmless)
+        assertEquals(0, details.undetected)
+        assertEquals(
+            listOf(
+                VtEngineHit(engine = "a", category = "malicious", result = "phishing"),
+                VtEngineHit(engine = "B", category = "suspicious", result = "pup"),
+            ),
+            details.flaggedEngines,
+        )
+        assertEquals(listOf("Phishing", "shopping"), details.categories)
+        assertEquals("https://final.example.org/landing", details.finalUrl)
+    }
+
+    @Test
+    fun testVtReportWithoutResultsOrCategoriesHasEmptyLists() {
+        val json = """
+            {
+                "data": {
+                    "attributes": {
+                        "last_analysis_stats": {
+                            "malicious": 0,
+                            "suspicious": 0,
+                            "undetected": 5,
+                            "harmless": 5
+                        }
+                    }
+                }
+            }
+        """.trimIndent()
+        val res = ScanParsers.vtReport(json, "https://report")
+        assertNotNull(res)
+        val details = res!!.details
+        assertNotNull(details)
+        assertEquals(emptyList<VtEngineHit>(), details!!.flaggedEngines)
+        assertEquals(emptyList<String>(), details.categories)
+        assertNull(details.finalUrl)
+    }
+
+    @Test
+    fun testVtAnalysisDetails() {
+        val json = """
+            {
+                "data": {
+                    "attributes": {
+                        "status": "completed",
+                        "stats": {
+                            "malicious": 1,
+                            "suspicious": 1,
+                            "undetected": 8,
+                            "harmless": 10
+                        },
+                        "results": {
+                            "z_susp": {
+                                "category": "suspicious",
+                                "result": "suspicious",
+                                "engine_name": "Zed"
+                            },
+                            "m_mal": {
+                                "category": "malicious",
+                                "result": "malware"
+                            },
+                            "c_clean": {
+                                "category": "harmless",
+                                "result": "clean",
+                                "engine_name": "CleanAV"
+                            }
+                        },
+                        "date": 1700000400
+                    }
+                }
+            }
+        """.trimIndent()
+        val res = ScanParsers.vtAnalysis(json, "https://report")
+        assertNotNull(res)
+        val details = res!!.details
+        assertNotNull(details)
+        assertEquals(1, details!!.malicious)
+        assertEquals(1, details.suspicious)
+        assertEquals(10, details.harmless)
+        assertEquals(8, details.undetected)
+        assertEquals(
+            listOf(
+                VtEngineHit(engine = "m_mal", category = "malicious", result = "malware"),
+                VtEngineHit(engine = "Zed", category = "suspicious", result = "suspicious"),
+            ),
+            details.flaggedEngines,
+        )
+        assertEquals(emptyList<String>(), details.categories)
+        assertNull(details.finalUrl)
+    }
+
+    @Test
+    fun testVtAnalysisProgressQueuedPartialCompleted() {
+        val queued = """
+            {
+                "data": {
+                    "attributes": {
+                        "status": "queued",
+                        "stats": {},
+                        "results": {}
+                    }
+                }
+            }
+        """.trimIndent()
+        assertEquals(VtProgress(reported = 0, total = null, completed = false), ScanParsers.vtAnalysisProgress(queued))
+
+        val partialEntries = (1..72).joinToString(",") { i -> "\"e$i\": {\"category\": \"undetected\"}" }
+        val partial = """
+            {
+                "data": {
+                    "attributes": {
+                        "status": "in-progress",
+                        "stats": {
+                            "malicious": 1,
+                            "suspicious": 2,
+                            "harmless": 18,
+                            "undetected": 15,
+                            "timeout": 5
+                        },
+                        "results": {$partialEntries}
+                    }
+                }
+            }
+        """.trimIndent()
+        assertEquals(VtProgress(reported = 41, total = 72, completed = false), ScanParsers.vtAnalysisProgress(partial))
+
+        val completed = """
+            {
+                "data": {
+                    "attributes": {
+                        "status": "completed",
+                        "stats": {
+                            "malicious": 0,
+                            "suspicious": 0,
+                            "harmless": 70,
+                            "undetected": 2
+                        },
+                        "results": {$partialEntries}
+                    }
+                }
+            }
+        """.trimIndent()
+        assertEquals(VtProgress(reported = 72, total = 72, completed = true), ScanParsers.vtAnalysisProgress(completed))
     }
 }
