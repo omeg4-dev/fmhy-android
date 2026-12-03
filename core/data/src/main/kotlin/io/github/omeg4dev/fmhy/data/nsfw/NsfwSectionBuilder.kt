@@ -37,12 +37,15 @@ object NsfwSectionBuilder {
             b64 = Base64Map(""),
         )
 
+        // The NSFW list nests one level deeper than the wiki (## categories, ### subcategories), while the
+        // section UI styles headings by absolute level; lift them so its categories start at level 1.
+        val levelShift = (parsed.headings.minOfOrNull { it.level } ?: 1) - 1
         val headings = parsed.headings.map { row ->
             Heading(
                 id = row.id,
                 sectionId = row.sectionId,
                 parentId = row.parentId,
-                level = row.level,
+                level = row.level - levelShift,
                 title = row.title,
                 anchor = row.anchor,
                 ord = row.ord,

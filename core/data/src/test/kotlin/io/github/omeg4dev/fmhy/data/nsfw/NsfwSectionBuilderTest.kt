@@ -48,4 +48,36 @@ class NsfwSectionBuilderTest {
         assertTrue(result.items[4] is SectionItem.HeadingItem)
         assertTrue(result.items[5] is SectionItem.EntryItem)
     }
+
+    @Test
+    fun liftsHeadingLevelsSoCategoriesMatchWikiSections() {
+        val md = """
+            ## Porn / General
+            ### Streaming
+            * [SiteA](https://a.example) - A
+            ## Software
+            ### Tools
+            #### Extra
+            * [SiteB](https://b.example) - B
+        """.trimIndent()
+
+        val result = NsfwSectionBuilder.build(md)
+
+        assertEquals(listOf(1, 2, 1, 2, 3), result.headings.map { it.level })
+        val itemLevels = result.items.filterIsInstance<SectionItem.HeadingItem>().map { it.heading.level }
+        assertEquals(listOf(1, 2, 1, 2, 3), itemLevels)
+    }
+
+    @Test
+    fun keepsLevelsWhenListAlreadyStartsAtLevelOne() {
+        val md = """
+            # Category
+            ## Sub
+            * [SiteA](https://a.example) - A
+        """.trimIndent()
+
+        val result = NsfwSectionBuilder.build(md)
+
+        assertEquals(listOf(1, 2), result.headings.map { it.level })
+    }
 }

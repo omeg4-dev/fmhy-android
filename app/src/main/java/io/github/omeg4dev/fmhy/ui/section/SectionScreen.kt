@@ -778,6 +778,11 @@ fun SectionScreen(
                                 .fillMaxSize()
                                 .background(MaterialTheme.colorScheme.surface),
                         ) {
+                            if (isNsfw) {
+                                item(key = "nsfw_leak_note") {
+                                    NsfwLeakNote(onOpenFullList = { linkOpener.openUrl(NSFW_CHECKPOINT_URL) })
+                                }
+                            }
                             if (state.structure.overview.isNotEmpty()) {
                                 item(key = "cat_overview") {
                                     ListItem(
@@ -926,11 +931,16 @@ fun SectionScreen(
                                     }
                                 }
                             ) { index, item ->
-                                Box(
+                                // Column, not a separate item: list indexes must stay equal to state.items indexes
+                                // (category tracking and jump-to-heading scroll by them).
+                                Column(
                                     modifier = Modifier
                                         .animateItem()
                                         .enterStaggerOrdered(entrance)
                                 ) {
+                                    if (isNsfw && index == 0) {
+                                        NsfwLeakNote(onOpenFullList = { linkOpener.openUrl(NSFW_CHECKPOINT_URL) })
+                                    }
                                     when (item) {
                                         is SectionItem.HeadingItem -> {
                                             val entryCount = remember(state.structure.categories, item.heading.id) {
