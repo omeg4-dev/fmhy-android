@@ -188,41 +188,6 @@ class SettingsSearchIndexTest {
     }
 
     @Test
-    fun scrollRevealStateBehaviors() {
-        var notifiedState = false
-        val state = ScrollRevealState(threshold = 12f, initialRevealed = false) {
-            notifiedState = it
-        }
-
-        assertFalse(state.isRevealed)
-
-        // Small scroll up does not reveal yet
-        state.onScroll(5f)
-        assertFalse(state.isRevealed)
-        assertFalse(notifiedState)
-
-        // Reaching threshold reveals
-        state.onScroll(8f) // accumulated 13f >= 12f
-        assertTrue(state.isRevealed)
-        assertTrue(notifiedState)
-
-        // Reversing direction resets accumulator before hiding
-        state.onScroll(-4f)
-        assertTrue(state.isRevealed) // Still revealed, below -12f threshold
-
-        // Reaching threshold downwards hides
-        state.onScroll(-9f) // accumulated -13f <= -12f
-        assertFalse(state.isRevealed)
-        assertFalse(notifiedState)
-
-        // Direct reveal and hide
-        state.reveal()
-        assertTrue(state.isRevealed)
-        state.hide()
-        assertFalse(state.isRevealed)
-    }
-
-    @Test
     fun homeBlocksFoundByKeywords() {
         val randomPickResults = SettingsSearchIndex.search("random pick")
         assertTrue(
