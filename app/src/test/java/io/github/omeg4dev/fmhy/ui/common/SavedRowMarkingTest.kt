@@ -85,4 +85,15 @@ class SavedRowMarkingTest {
         )
         assertEquals(SavedRowMarking(folderLabel = null, notePreview = null), result)
     }
+
+    @Test
+    fun folderIconIncludedInFolderLabel() {
+        val result = savedRowMarking(
+            entryId = "e1",
+            alternativeIds = emptyList(),
+            savedIds = setOf("e1"),
+            savedInfo = { SavedInfo(folderName = "Movies", folderIcon = "🎬") },
+        )
+        assertEquals(SavedRowMarking(folderLabel = "🎬 Movies", notePreview = null), result)
+    }
 }

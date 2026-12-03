@@ -109,6 +109,11 @@ internal fun executeDefaultMigration(conn: SQLiteConnection, fromVersion: Int, t
             conn.execSQL("ALTER TABLE folders ADD COLUMN sync_id TEXT;")
         }
     }
+    if (fromVersion == 8 && toVersion == 9) {
+        if (tableExists(conn, "folders") && !columnExists(conn, "folders", "icon")) {
+            conn.execSQL("ALTER TABLE folders ADD COLUMN icon TEXT;")
+        }
+    }
 }
 
 internal fun readBookmarksInternal(conn: SQLiteConnection): List<UserBookmark> {
@@ -140,7 +145,7 @@ internal fun readBookmarkInternal(conn: SQLiteConnection, entryId: String): User
 
 internal fun readFoldersInternal(conn: SQLiteConnection): List<Folder> {
     val result = mutableListOf<Folder>()
-    val sql = "SELECT id, name, ord, created_at, sync_id FROM folders ORDER BY ord ASC, id ASC"
+    val sql = "SELECT id, name, ord, created_at, sync_id, icon FROM folders ORDER BY ord ASC, id ASC"
     conn.prepare(sql).use { stmt ->
         while (stmt.step()) {
             result.add(
@@ -150,6 +155,7 @@ internal fun readFoldersInternal(conn: SQLiteConnection): List<Folder> {
                     ord = stmt.getLong(2).toInt(),
                     createdAt = stmt.getLong(3),
                     syncId = if (stmt.isNull(4)) null else stmt.getText(4),
+                    icon = if (stmt.isNull(5)) null else stmt.getText(5),
                 )
             )
         }

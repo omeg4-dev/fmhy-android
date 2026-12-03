@@ -18,7 +18,7 @@ internal fun savedRowMarking(
         alternativeIds.firstOrNull { it in savedIds } ?: return null
     }
     val info = savedInfo(infoId) ?: return SavedRowMarking(folderLabel = null, notePreview = null)
-    val folderLabel = info.folderName?.takeIf { it.isNotBlank() }
+    val folderLabel = info.folderName?.takeIf { it.isNotBlank() }?.let { folderLabel(it, info.folderIcon) }
     val notePreview = info.note
         .lineSequence()
         .firstOrNull { it.isNotBlank() }

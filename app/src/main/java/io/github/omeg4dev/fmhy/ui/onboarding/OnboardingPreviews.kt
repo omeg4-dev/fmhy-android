@@ -182,7 +182,7 @@ fun LookPreview(
             savedInfo = { null },
             setNote = { _, _ -> },
             moveToFolder = { _, _ -> },
-            createFolder = { _, _ -> },
+            createFolder = { _, _, _ -> },
         )
     }
 

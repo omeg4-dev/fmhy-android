@@ -1,7 +1,24 @@
 package io.github.omeg4dev.fmhy.data.user
 
+import java.text.BreakIterator
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
+
+private const val MAX_FOLDER_ICON_UTF16_LEN = 16
+
+/** Normalises user input for a folder icon: trims, returns null for blank, else the first grapheme cluster
+ *  (java.text.BreakIterator.getCharacterInstance()), or null if that cluster is longer than 16 UTF-16 chars. */
+fun normalizeFolderIcon(raw: String?): String? {
+    val trimmed = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val iterator = BreakIterator.getCharacterInstance(Locale.ROOT)
+    iterator.setText(trimmed)
+    val start = iterator.first()
+    val end = iterator.next()
+    if (end == BreakIterator.DONE || end <= start) return null
+    val cluster = trimmed.substring(start, end)
+    return if (cluster.length <= MAX_FOLDER_ICON_UTF16_LEN) cluster else null
+}
 
 @Serializable
 data class UserBookmark(
@@ -23,6 +40,7 @@ data class Folder(
     val ord: Int,
     val createdAt: Long,
     val syncId: String? = null,
+    val icon: String? = null,
 )
 
 data class BookmarksSnapshot(
@@ -141,6 +159,7 @@ internal data class BackupFolder(
     val name: String,
     val ord: Int,
     val createdAt: Long,
+    val icon: String? = null,
 )
 
 @Serializable

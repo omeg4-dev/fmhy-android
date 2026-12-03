@@ -5,6 +5,16 @@
 
     <style name="Theme.FMHY.WebDark" parent="android:Theme.Material.NoActionBar" />
 
+    <style name="Theme.FMHY.EmojiPickerLight" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorAccent">@color/widget_accent</item>
+        <item name="colorControlActivated">@color/widget_accent</item>
+    </style>
+
+    <style name="Theme.FMHY.EmojiPickerDark" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorAccent">@color/widget_accent</item>
+        <item name="colorControlActivated">@color/widget_accent</item>
+    </style>
+
     <style name="Theme.FMHY.Browser" parent="Theme.FMHY">
         <item name="android:windowBackground">@color/browser_window_background</item>
     </style>

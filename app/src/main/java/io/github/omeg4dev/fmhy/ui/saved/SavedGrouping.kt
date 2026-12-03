@@ -99,12 +99,14 @@ object SavedGrouping {
         liveEntriesMap: Map<String, Entry>,
         folderMap: Map<Long, String> = emptyMap(),
         removedDates: Map<String, String> = emptyMap(),
+        folderIconMap: Map<Long, String?> = emptyMap(),
     ): List<SavedEntryItem> {
         return bookmarks.map { bm ->
             SavedEntryItem(
                 bookmark = bm,
                 liveEntry = liveEntriesMap[bm.entryId],
                 folderName = bm.folderId?.let { folderMap[it] },
+                folderIcon = bm.folderId?.let { folderIconMap[it] },
                 removedDateText = removedDates[bm.entryId],
             )
         }

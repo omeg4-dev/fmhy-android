@@ -225,7 +225,7 @@ internal fun EntrySavedSection(
         ) {
             AssistChip(
                 onClick = onPickFolder,
-                label = { Text(savedInfo.folderName ?: "No folder") },
+                label = { Text(savedInfo.folderName?.let { folderLabel(it, savedInfo.folderIcon) } ?: "No folder") },
                 leadingIcon = {
                     Icon(
                         Icons.Default.Folder,

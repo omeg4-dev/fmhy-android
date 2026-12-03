@@ -349,6 +349,7 @@ class QueryPlanTest {
             userStore.renameFolder(f.id, "Renamed Folder")
         }
         call("UserStore", "renameFolder") { userStore.renameFolder(1L, "Folder 1 Renamed") }
+        call("UserStore", "setFolderIcon") { userStore.setFolderIcon(1L, "🎬") }
         call("UserStore", "deleteFolder") {
             val f = userStore.createFolder("To Delete")
             userStore.deleteFolder(f.id)

@@ -154,6 +154,7 @@ dependencies {
 
   implementation(project(":core:data"))
   implementation(libs.androidx.compose.material.icons.extended)
+  implementation(libs.androidx.emoji2.emojipicker)
   implementation(libs.androidx.lifecycle.process)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.browser)

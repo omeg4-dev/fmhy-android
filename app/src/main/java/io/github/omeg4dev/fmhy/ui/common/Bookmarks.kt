@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 data class SavedInfo(
     val folderId: Long? = null,
     val folderName: String? = null,
+    val folderIcon: String? = null,
     val note: String = "",
 )
 
@@ -27,7 +28,7 @@ class BookmarksState(
     val savedInfo: (String) -> SavedInfo? = { null },
     val setNote: (entryId: String, note: String) -> Unit = { _, _ -> },
     val moveToFolder: (entryId: String, folderId: Long?) -> Unit = { _, _ -> },
-    val createFolder: (name: String, onCreated: (Folder) -> Unit) -> Unit = { _, _ -> },
+    val createFolder: (name: String, icon: String?, onCreated: (Folder) -> Unit) -> Unit = { _, _, _ -> },
 )
 
 val LocalBookmarks = compositionLocalOf { BookmarksState() }

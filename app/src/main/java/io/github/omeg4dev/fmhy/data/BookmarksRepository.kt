@@ -154,12 +154,16 @@ class BookmarksRepository(
         userStore.moveToFolder(entryId, folderId)
     }
 
-    suspend fun createFolder(name: String): Folder {
-        return userStore.createFolder(name)
+    suspend fun createFolder(name: String, icon: String? = null): Folder {
+        return userStore.createFolder(name, icon)
     }
 
     suspend fun renameFolder(id: Long, name: String) {
         userStore.renameFolder(id, name)
+    }
+
+    suspend fun setFolderIcon(id: Long, icon: String?) {
+        userStore.setFolderIcon(id, icon)
     }
 
     suspend fun deleteFolder(id: Long) {

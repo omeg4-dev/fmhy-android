@@ -273,7 +273,7 @@ internal fun rememberBrowserScreenScope(
     val folderListRef = bookmarksRepository.folders.collectAsStateWithLifecycle(initialValue = emptyList())
     val folderList by folderListRef
     val bookmarksState = remember(savedIds, bookmarkList, folderList) {
-        val folderMap = folderList.associate { it.id to it.name }
+        val folderMap = folderList.associateBy { it.id }
         val byId = bookmarkList.associateBy { it.entryId }
         BookmarksState(
             savedIds = savedIds,
@@ -281,11 +281,21 @@ internal fun rememberBrowserScreenScope(
             folders = folderList,
             folderCounts = folderSiteCounts(bookmarkList.map { it.folderId }),
             savedInfo = { id ->
-                byId[id]?.let { SavedInfo(it.folderId, it.folderId?.let { f -> folderMap[f] }, it.note) }
+                byId[id]?.let { b ->
+                    val folder = b.folderId?.let { f -> folderMap[f] }
+                    SavedInfo(
+                        folderId = b.folderId,
+                        folderName = folder?.name,
+                        folderIcon = folder?.icon,
+                        note = b.note,
+                    )
+                }
             },
             setNote = { id, note -> scope.launch { bookmarksRepository.setNote(id, note) } },
             moveToFolder = { id, folder -> scope.launch { bookmarksRepository.moveToFolder(id, folder) } },
-            createFolder = { name, onCreated -> scope.launch { onCreated(bookmarksRepository.createFolder(name)) } },
+            createFolder = { name, icon, onCreated ->
+                scope.launch { onCreated(bookmarksRepository.createFolder(name, icon)) }
+            },
         )
     }
 

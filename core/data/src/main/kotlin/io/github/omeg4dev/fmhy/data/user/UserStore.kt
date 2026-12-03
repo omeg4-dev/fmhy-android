@@ -215,27 +215,39 @@ open class UserStore(
         readFoldersInternal(conn)
     }
 
-    suspend fun createFolder(name: String): Folder = withTransaction { conn ->
+    suspend fun createFolder(name: String, icon: String? = null): Folder = withTransaction { conn ->
+        val normalizedIcon = normalizeFolderIcon(icon)
         val nextOrd = conn.prepare("SELECT COALESCE(MAX(ord), -1) + 1 FROM folders").use { stmt ->
             if (stmt.step()) stmt.getLong(0).toInt() else 0
         }
         val createdAt = clock()
-        conn.prepare("INSERT INTO folders (name, ord, created_at) VALUES (?, ?, ?)").use { stmt ->
+        conn.prepare("INSERT INTO folders (name, ord, created_at, icon) VALUES (?, ?, ?, ?)").use { stmt ->
             stmt.bindText(1, name)
             stmt.bindLong(2, nextOrd.toLong())
             stmt.bindLong(3, createdAt)
+            if (normalizedIcon != null) stmt.bindText(4, normalizedIcon) else stmt.bindNull(4)
             stmt.step()
         }
         val id = conn.prepare("SELECT last_insert_rowid()").use { stmt ->
             if (stmt.step()) stmt.getLong(0) else 0L
         }
         bumpChanges()
-        Folder(id = id, name = name, ord = nextOrd, createdAt = createdAt)
+        Folder(id = id, name = name, ord = nextOrd, createdAt = createdAt, icon = normalizedIcon)
     }
 
     suspend fun renameFolder(id: Long, name: String) = withConnection { conn ->
         conn.prepare("UPDATE folders SET name = ? WHERE id = ?").use { stmt ->
             stmt.bindText(1, name)
+            stmt.bindLong(2, id)
+            stmt.step()
+        }
+        bumpChanges()
+    }
+
+    suspend fun setFolderIcon(id: Long, icon: String?) = withConnection { conn ->
+        val normalizedIcon = normalizeFolderIcon(icon)
+        conn.prepare("UPDATE folders SET icon = ? WHERE id = ?").use { stmt ->
+            if (normalizedIcon != null) stmt.bindText(1, normalizedIcon) else stmt.bindNull(1)
             stmt.bindLong(2, id)
             stmt.step()
         }
@@ -256,7 +268,7 @@ open class UserStore(
     )
 
     suspend fun deleteFolderWithSnapshot(id: Long): DeletedFolderSnapshot? = withTransaction { conn ->
-        val folder = conn.prepare("SELECT id, name, ord, created_at, sync_id FROM folders WHERE id = ?").use { stmt ->
+        val folder = conn.prepare("SELECT id, name, ord, created_at, sync_id, icon FROM folders WHERE id = ?").use { stmt ->
             stmt.bindLong(1, id)
             if (stmt.step()) {
                 Folder(
@@ -265,6 +277,7 @@ open class UserStore(
                     ord = stmt.getLong(2).toInt(),
                     createdAt = stmt.getLong(3),
                     syncId = if (stmt.isNull(4)) null else stmt.getText(4),
+                    icon = if (stmt.isNull(5)) null else stmt.getText(5),
                 )
             } else null
         } ?: return@withTransaction null
@@ -287,9 +300,9 @@ open class UserStore(
 
     suspend fun restoreFolder(snapshot: DeletedFolderSnapshot) = withTransaction { conn ->
         val sql = """
-            INSERT INTO folders (id, name, ord, created_at, sync_id)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET name = excluded.name, ord = excluded.ord, created_at = excluded.created_at, sync_id = excluded.sync_id
+            INSERT INTO folders (id, name, ord, created_at, sync_id, icon)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET name = excluded.name, ord = excluded.ord, created_at = excluded.created_at, sync_id = excluded.sync_id, icon = excluded.icon
         """.trimIndent()
         conn.prepare(sql).use { stmt ->
             stmt.bindLong(1, snapshot.folder.id)
@@ -297,6 +310,7 @@ open class UserStore(
             stmt.bindLong(3, snapshot.folder.ord.toLong())
             stmt.bindLong(4, snapshot.folder.createdAt)
             if (snapshot.folder.syncId != null) stmt.bindText(5, snapshot.folder.syncId) else stmt.bindNull(5)
+            if (snapshot.folder.icon != null) stmt.bindText(6, snapshot.folder.icon) else stmt.bindNull(6)
             stmt.step()
         }
         if (snapshot.bookmarkEntryIds.isNotEmpty()) {
@@ -1086,7 +1100,7 @@ open class UserStore(
             format = BACKUP_FORMAT,
             version = BACKUP_VERSION,
             exportedAt = clock(),
-            folders = folderList.map { BackupFolder(it.name, it.ord, it.createdAt) },
+            folders = folderList.map { BackupFolder(it.name, it.ord, it.createdAt, it.icon) },
             bookmarks = bookmarkList,
             follows = followList,
             pins = pinList,
@@ -1130,23 +1144,35 @@ open class UserStore(
             // 1. Folders: merge by name
             val existingFolders = readFoldersInternal(conn)
             val folderMap = existingFolders.associate { it.name to it.id }.toMutableMap()
+            val existingIcons = existingFolders.associate { it.name to it.icon }.toMutableMap()
             var insertedFoldersCount = 0
             for (bf in payload.folders) {
-                if (!folderMap.containsKey(bf.name)) {
+                val normalizedIcon = normalizeFolderIcon(bf.icon)
+                val existingId = folderMap[bf.name]
+                if (existingId == null) {
                     val nextOrd = conn.prepare("SELECT COALESCE(MAX(ord), -1) + 1 FROM folders").use { stmt ->
                         if (stmt.step()) stmt.getLong(0).toInt() else 0
                     }
-                    conn.prepare("INSERT INTO folders (name, ord, created_at) VALUES (?, ?, ?)").use { stmt ->
+                    conn.prepare("INSERT INTO folders (name, ord, created_at, icon) VALUES (?, ?, ?, ?)").use { stmt ->
                         stmt.bindText(1, bf.name)
                         stmt.bindLong(2, nextOrd.toLong())
                         stmt.bindLong(3, bf.createdAt)
+                        if (normalizedIcon != null) stmt.bindText(4, normalizedIcon) else stmt.bindNull(4)
                         stmt.step()
                     }
                     val newId = conn.prepare("SELECT last_insert_rowid()").use { stmt ->
                         if (stmt.step()) stmt.getLong(0) else 0L
                     }
                     folderMap[bf.name] = newId
+                    existingIcons[bf.name] = normalizedIcon
                     insertedFoldersCount++
+                } else if (existingIcons[bf.name] == null && normalizedIcon != null) {
+                    conn.prepare("UPDATE folders SET icon = ? WHERE id = ?").use { stmt ->
+                        stmt.bindText(1, normalizedIcon)
+                        stmt.bindLong(2, existingId)
+                        stmt.step()
+                    }
+                    existingIcons[bf.name] = normalizedIcon
                 }
             }
 
@@ -1473,7 +1499,7 @@ open class UserStore(
     }
 
     companion object {
-        const val USER_DB_VERSION = 8
+        const val USER_DB_VERSION = 9
         const val BACKUP_FORMAT = "fmhy-backup"
         const val BACKUP_VERSION = 1
         const val KEY_SECTION_OPENS = "section_opens"

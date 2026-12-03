@@ -524,8 +524,8 @@ fun SavedScreen(
     if (showCreateFolderDialog) {
         CreateFolderDialog(
             onDismiss = { showCreateFolderDialog = false },
-            onCreate = { name ->
-                viewModel.createFolder(name) { created ->
+            onCreate = { name, icon ->
+                viewModel.createFolder(name, icon) { created ->
                     createdFolderId = created.id
                 }
             },
@@ -536,7 +536,7 @@ fun SavedScreen(
         RenameFolderDialog(
             folder = folder,
             onDismiss = { folderToRename = null },
-            onRename = { name -> viewModel.renameFolder(folder.id, name) },
+            onRename = { name, icon -> viewModel.updateFolder(folder.id, name, icon) },
         )
     }
 
@@ -595,8 +595,8 @@ fun SavedScreen(
                 viewModel.moveToFolder(targetIds, folderId)
                 if (selectionMode) exitSelection()
             },
-            onCreateAndMove = { name ->
-                viewModel.createFolder(name) { created -> viewModel.moveToFolder(targetIds, created.id) }
+            onCreateAndMove = { name, icon ->
+                viewModel.createFolder(name, icon) { created -> viewModel.moveToFolder(targetIds, created.id) }
                 if (selectionMode) exitSelection()
             },
         )

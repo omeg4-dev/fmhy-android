@@ -506,7 +506,7 @@ fun EntryDetailBottomSheet(
             currentFolderIds = listOf(currentSavedInfo?.folderId),
             onDismiss = { showFolderPicker = false },
             onMove = { folderId -> moveToFolderAction(folderId) },
-            onCreateAndMove = { name -> bookmarksState.createFolder(name) { created -> moveToFolderAction(created.id) } },
+            onCreateAndMove = { name, icon -> bookmarksState.createFolder(name, icon) { created -> moveToFolderAction(created.id) } },
         )
     }
 

@@ -390,7 +390,7 @@ fun MainNavigation(intentFlow: SharedFlow<Intent>? = null) {
     }
 
     val bookmarksState = remember(savedIds, bookmarksList, foldersList, sectionTitles) {
-        val folderMap = foldersList.associate { it.id to it.name }
+        val folderMap = foldersList.associateBy { it.id }
         val bookmarkMap = bookmarksList.associateBy { it.entryId }
         BookmarksState(
             savedIds = savedIds,
@@ -405,9 +405,11 @@ fun MainNavigation(intentFlow: SharedFlow<Intent>? = null) {
             folderCounts = folderSiteCounts(bookmarksList.map { it.folderId }),
             savedInfo = { entryId ->
                 val b = bookmarkMap[entryId] ?: return@BookmarksState null
+                val folder = b.folderId?.let { folderMap[it] }
                 SavedInfo(
                     folderId = b.folderId,
-                    folderName = b.folderId?.let { folderMap[it] },
+                    folderName = folder?.name,
+                    folderIcon = folder?.icon,
                     note = b.note,
                 )
             },
@@ -421,9 +423,9 @@ fun MainNavigation(intentFlow: SharedFlow<Intent>? = null) {
                     container.bookmarks.moveToFolder(entryId, folderId)
                 }
             },
-            createFolder = { name, onCreated ->
+            createFolder = { name, icon, onCreated ->
                 scope.launch {
-                    val f = container.bookmarks.createFolder(name)
+                    val f = container.bookmarks.createFolder(name, icon)
                     onCreated(f)
                 }
             }

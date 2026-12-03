@@ -943,7 +943,7 @@ class UserStoreTest {
         store.withConnection { conn ->
             conn.prepare("PRAGMA user_version;").use { stmt ->
                 assertTrue(stmt.step())
-                assertEquals(8L, stmt.getLong(0))
+                assertEquals(9L, stmt.getLong(0))
             }
         }
         store.close()
@@ -1203,7 +1203,7 @@ class UserStoreTest {
         store.withConnection { conn ->
             conn.prepare("PRAGMA user_version;").use { stmt ->
                 assertTrue(stmt.step())
-                assertEquals(8L, stmt.getLong(0))
+                assertEquals(9L, stmt.getLong(0))
             }
         }
         store.close()
@@ -1274,7 +1274,7 @@ class UserStoreTest {
         store.withConnection { conn ->
             conn.prepare("PRAGMA user_version;").use { stmt ->
                 assertTrue(stmt.step())
-                assertEquals(8L, stmt.getLong(0))
+                assertEquals(9L, stmt.getLong(0))
             }
         }
         store.close()
@@ -1336,7 +1336,7 @@ class UserStoreTest {
         store.withConnection { conn ->
             conn.prepare("PRAGMA user_version;").use { stmt ->
                 assertTrue(stmt.step())
-                assertEquals(8L, stmt.getLong(0))
+                assertEquals(9L, stmt.getLong(0))
             }
         }
         store.close()
@@ -1715,7 +1715,7 @@ class UserStoreTest {
         store.withConnection { conn ->
             conn.prepare("PRAGMA user_version;").use { stmt ->
                 assertTrue(stmt.step())
-                assertEquals(8L, stmt.getLong(0))
+                assertEquals(9L, stmt.getLong(0))
             }
         }
         store.close()
@@ -1752,5 +1752,98 @@ class UserStoreTest {
         assertNull(store.readFmhyXBase())
 
         store.close()
+    }
+
+    @Test
+    fun testNormalizeFolderIcon() {
+        assertEquals("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67", normalizeFolderIcon("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 x"))
+        assertEquals("🇩🇪", normalizeFolderIcon("🇩🇪🇫🇷"))
+        assertEquals("🎬", normalizeFolderIcon(" 🎬 "))
+        assertNull(normalizeFolderIcon(""))
+        assertNull(normalizeFolderIcon("   "))
+        assertNull(normalizeFolderIcon(null))
+        assertEquals("a", normalizeFolderIcon("ab"))
+        assertNull(normalizeFolderIcon("a" + "\u0301".repeat(16)))
+    }
+
+    @Test
+    fun testMigrationV8ToV9AddsIconColumnAndKeepsFolders() = runTest {
+        val dbFile = tempFolder.newFile("legacy_v8.db")
+        val rawConn = BundledSQLiteDriver().open(dbFile.absolutePath)
+        rawConn.execSQL("PRAGMA user_version = 8;")
+        rawConn.execSQL("CREATE TABLE folders (id INTEGER PRIMARY KEY, name TEXT NOT NULL, ord INTEGER NOT NULL, created_at INTEGER NOT NULL, sync_id TEXT);")
+        rawConn.execSQL("INSERT INTO folders (id, name, ord, created_at, sync_id) VALUES (1, 'Movies', 0, 1000, 'sync-1');")
+        rawConn.close()
+
+        val store = UserStore(dbFile)
+        val folders = store.folders()
+        assertEquals(1, folders.size)
+        assertEquals("Movies", folders[0].name)
+        assertEquals("sync-1", folders[0].syncId)
+        assertNull(folders[0].icon)
+
+        store.withConnection { conn ->
+            conn.prepare("PRAGMA user_version;").use { stmt ->
+                assertTrue(stmt.step())
+                assertEquals(9L, stmt.getLong(0))
+            }
+        }
+        store.close()
+    }
+
+    @Test
+    fun testCreateFolderAndSetFolderIcon() = runTest {
+        val store = createStore()
+        val folder = store.createFolder("Movies", "🎬")
+        assertEquals("🎬", folder.icon)
+        assertEquals("🎬", store.folders().single().icon)
+
+        store.setFolderIcon(folder.id, null)
+        assertNull(store.folders().single().icon)
+
+        store.setFolderIcon(folder.id, "  🎮 x")
+        assertEquals("🎮", store.folders().single().icon)
+        store.close()
+    }
+
+    @Test
+    fun testDeleteAndRestoreFolderKeepsIcon() = runTest {
+        val store = createStore()
+        val folder = store.createFolder("Movies", "🎬")
+        val snapshot = store.deleteFolderWithSnapshot(folder.id)
+        assertNotNull(snapshot)
+        assertEquals("🎬", snapshot!!.folder.icon)
+        assertTrue(store.folders().isEmpty())
+
+        store.restoreFolder(snapshot)
+        assertEquals("🎬", store.folders().single().icon)
+        store.close()
+    }
+
+    @Test
+    fun testBackupRoundTripPreservesAndMergesFolderIcon() = runTest {
+        val store1 = createStore()
+        store1.createFolder("Movies", "🎬")
+        store1.createFolder("Music", "🎵")
+        val backupJson = store1.exportJson(includeHistory = false)
+        store1.close()
+
+        // Fresh store keeps icons
+        val freshStore = createStore()
+        freshStore.importJson(backupJson)
+        val freshFolders = freshStore.folders().associateBy { it.name }
+        assertEquals("🎬", freshFolders["Movies"]?.icon)
+        assertEquals("🎵", freshFolders["Music"]?.icon)
+        freshStore.close()
+
+        // Existing folder with non-null icon is not overwritten; existing folder with null icon gets backup icon
+        val existingStore = createStore()
+        existingStore.createFolder("Movies", "📁")
+        existingStore.createFolder("Music", null)
+        existingStore.importJson(backupJson)
+        val mergedFolders = existingStore.folders().associateBy { it.name }
+        assertEquals("📁", mergedFolders["Movies"]?.icon)
+        assertEquals("🎵", mergedFolders["Music"]?.icon)
+        existingStore.close()
     }
 }

@@ -21,6 +21,7 @@ import io.github.omeg4dev.fmhy.data.user.Folder
 import io.github.omeg4dev.fmhy.data.user.HistoryItem
 import io.github.omeg4dev.fmhy.data.user.UserBookmark
 import io.github.omeg4dev.fmhy.data.user.UserStore
+import io.github.omeg4dev.fmhy.data.user.normalizeFolderIcon
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,7 @@ data class SavedEntryItem(
     val bookmark: Bookmark,
     val liveEntry: Entry?,
     val folderName: String? = null,
+    val folderIcon: String? = null,
     val removedDateText: String? = null,
 )
 
@@ -90,6 +92,7 @@ class SavedViewModel(
         prefsFlow,
     ) { bookmarks, folders, _, _, prefs ->
         val folderMap = folders.associate { it.id to it.name }
+        val folderIconMap = folders.associate { it.id to it.icon }
         val folderCounts = bookmarks.groupBy { it.folderId }
             .mapNotNull { (fid, list) -> fid?.let { it to list.size } }
             .toMap()
@@ -143,6 +146,7 @@ class SavedViewModel(
             liveEntriesMap = liveEntriesMap,
             folderMap = folderMap,
             removedDates = removedDates,
+            folderIconMap = folderIconMap,
         )
 
         val historyGroups = if (userStore != null) {
@@ -229,9 +233,9 @@ class SavedViewModel(
         }
     }
 
-    fun createFolder(name: String, onCreated: ((Folder) -> Unit)? = null) {
+    fun createFolder(name: String, icon: String? = null, onCreated: ((Folder) -> Unit)? = null) {
         viewModelScope.launch {
-            val f = bookmarksRepository.createFolder(name)
+            val f = bookmarksRepository.createFolder(name, icon)
             onCreated?.invoke(f)
         }
     }
@@ -239,6 +243,18 @@ class SavedViewModel(
     fun renameFolder(id: Long, name: String) {
         viewModelScope.launch {
             bookmarksRepository.renameFolder(id, name)
+        }
+    }
+
+    fun updateFolder(id: Long, name: String, icon: String?) {
+        val current = uiState.value.folders.firstOrNull { it.id == id }
+        val nameChanged = current == null || current.name != name
+        val normalizedIcon = normalizeFolderIcon(icon)
+        val iconChanged = current == null || current.icon != normalizedIcon
+        if (!nameChanged && !iconChanged) return
+        viewModelScope.launch {
+            if (nameChanged) bookmarksRepository.renameFolder(id, name)
+            if (iconChanged) bookmarksRepository.setFolderIcon(id, normalizedIcon)
         }
     }
 

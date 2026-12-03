@@ -105,4 +105,20 @@ class MoveToFolderSheetTest {
             folderSiteCounts(listOf(1L, 1L, null, 2L)),
         )
     }
+
+    @Test
+    fun moveSheetRows_carriesIconAndNullForNoFolder() {
+        val iconFolder = Folder(id = 3L, name = "Movies", ord = 2, createdAt = 300L, icon = "🎬")
+        val rows = moveSheetRows(
+            folders = listOf(iconFolder, folderA),
+            counts = emptyMap(),
+            currentFolderIds = emptyList(),
+        ).filterIsInstance<MoveSheetRow.Target>()
+
+        assertEquals(null, rows[0].icon)
+        assertEquals("🎬", rows[1].icon)
+        assertEquals(null, rows[2].icon)
+        assertEquals("🎬 Movies", folderLabel("Movies", "🎬"))
+        assertEquals("Movies", folderLabel("Movies", null))
+    }
 }

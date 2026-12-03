@@ -30,25 +30,26 @@ import io.github.omeg4dev.fmhy.data.Bookmark
 import io.github.omeg4dev.fmhy.data.model.Entry
 import io.github.omeg4dev.fmhy.data.user.Folder
 import io.github.omeg4dev.fmhy.ui.common.EntryRow
+import io.github.omeg4dev.fmhy.ui.common.FolderNameAndIconFields
 import io.github.omeg4dev.fmhy.ui.common.sectionDisplayTitle
 
 @Composable
 internal fun RenameFolderDialog(
     folder: Folder,
     onDismiss: () -> Unit,
-    onRename: (String) -> Unit,
+    onRename: (name: String, icon: String?) -> Unit,
 ) {
     var renameText by remember(folder) { mutableStateOf(folder.name) }
+    var icon by remember(folder) { mutableStateOf(folder.icon.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Rename folder") },
         text = {
-            OutlinedTextField(
-                value = renameText,
-                onValueChange = { renameText = it },
-                label = { Text("Folder name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+            FolderNameAndIconFields(
+                icon = icon,
+                onIconChange = { icon = it },
+                name = renameText,
+                onNameChange = { renameText = it },
             )
         },
         confirmButton = {
@@ -56,7 +57,7 @@ internal fun RenameFolderDialog(
                 onClick = {
                     val trimmed = renameText.trim()
                     if (trimmed.isNotEmpty()) {
-                        onRename(trimmed)
+                        onRename(trimmed, icon.ifEmpty { null })
                     }
                     onDismiss()
                 },

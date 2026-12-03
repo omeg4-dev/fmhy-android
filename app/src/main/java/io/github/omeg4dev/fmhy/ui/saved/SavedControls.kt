@@ -74,6 +74,7 @@ import io.github.omeg4dev.fmhy.BuildConfig
 import io.github.omeg4dev.fmhy.data.SavedSort
 import io.github.omeg4dev.fmhy.data.fmhyx.FmhyXAccountState
 import io.github.omeg4dev.fmhy.data.user.Folder
+import io.github.omeg4dev.fmhy.ui.common.folderLabel
 import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
 import io.github.omeg4dev.fmhy.ui.shell.StatusNotices
 import io.github.omeg4dev.fmhy.ui.shell.SyncStatusIcon
@@ -409,7 +410,7 @@ private fun SavedFolderChip(
                 }
             },
             interactionSource = interactionSource,
-            label = { Text("${folder.name} ($count)") },
+            label = { Text("${folderLabel(folder.name, folder.icon)} ($count)") },
             trailingIcon = if (selected) {
                 {
                     Box(
