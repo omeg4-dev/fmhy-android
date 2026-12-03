@@ -101,8 +101,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -214,6 +216,20 @@ fun MainNavigation(intentFlow: SharedFlow<Intent>? = null) {
     }
     LaunchedEffect(nav.current) {
         savedTabName = nav.current.name
+    }
+    // Search stays composed off-screen in the pager, so its field would keep focus and the keyboard
+    // would stay open over the next tab (BUG-31). Leaving Search by swipe or bar tap hides both.
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(nav) {
+        var previous = nav.current
+        snapshotFlow { nav.current }.collect { tab ->
+            if (previous == Tab.SEARCH && tab != Tab.SEARCH) {
+                keyboardController?.hide()
+                focusManager.clearFocus()
+            }
+            previous = tab
+        }
     }
 
     val pagerState = rememberPagerState(initialPage = initialTab.ordinal) { Tab.entries.size }
