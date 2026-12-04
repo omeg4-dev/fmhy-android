@@ -95,7 +95,25 @@ val ACCENT_PALETTES: List<AccentPalette> = listOf(
     createAccentPalette("Grey", 0xFF78909C.toInt(), CalloutSet.GREEN_TEAL),
 )
 
-fun paletteFor(seedArgb: Int): AccentPalette? = ACCENT_PALETTES.firstOrNull { it.seed == seedArgb }
+private const val CHRISTMAS_SEED = 0xFFC62828.toInt()
+
+val CHRISTMAS_PALETTE: AccentPalette = AccentPalette(
+    name = "Christmas",
+    seed = CHRISTMAS_SEED,
+    calloutSet = CalloutSet.GREEN_TEAL,
+    light = buildPaletteColors(CHRISTMAS_SEED, dark = false).copy(
+        accentContainer = Color(0xFFC8E6C9),
+        onAccentContainer = Color(0xFF0B3D16),
+    ),
+    dark = buildPaletteColors(CHRISTMAS_SEED, dark = true).copy(
+        accentContainer = Color(0xFF1E5631),
+        onAccentContainer = Color(0xFFC8F0D0),
+    ),
+)
+
+fun paletteFor(seedArgb: Int): AccentPalette? =
+    ACCENT_PALETTES.firstOrNull { it.seed == seedArgb }
+        ?: CHRISTMAS_PALETTE.takeIf { it.seed == seedArgb }
 
 fun AccentPalette.colors(dark: Boolean): PaletteColors = if (dark) this.dark else this.light
 

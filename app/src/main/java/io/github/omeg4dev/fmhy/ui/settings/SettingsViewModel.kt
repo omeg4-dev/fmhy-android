@@ -11,6 +11,7 @@ import io.github.omeg4dev.fmhy.data.Appearance
 import io.github.omeg4dev.fmhy.data.BlockingPrefs
 import io.github.omeg4dev.fmhy.data.BrowserPrefs
 import io.github.omeg4dev.fmhy.data.CheckPrefs
+import io.github.omeg4dev.fmhy.data.ChristmasPrefs
 import io.github.omeg4dev.fmhy.data.ColorSource
 import io.github.omeg4dev.fmhy.data.DataPrefs
 import io.github.omeg4dev.fmhy.data.DataUsagePrefs
@@ -165,6 +166,12 @@ class SettingsViewModel(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
         HomePrefs()
+    )
+
+    val christmasPrefs: StateFlow<ChristmasPrefs> = settingsRepository.christmasPrefs.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        ChristmasPrefs()
     )
 
     val pins: StateFlow<List<Pin>> = container.userStore.changes
@@ -547,6 +554,30 @@ class SettingsViewModel(
     fun setAppIcon(icon: AppIcon) {
         viewModelScope.launch {
             settingsRepository.setAppIcon(icon)
+        }
+    }
+
+    fun enableChristmas() {
+        viewModelScope.launch {
+            settingsRepository.enableChristmas()
+        }
+    }
+
+    fun disableChristmas() {
+        viewModelScope.launch {
+            settingsRepository.disableChristmas()
+        }
+    }
+
+    fun applyChristmasPalette() {
+        viewModelScope.launch {
+            settingsRepository.applyChristmasPalette()
+        }
+    }
+
+    fun applyChristmasIcon() {
+        viewModelScope.launch {
+            settingsRepository.applyChristmasIcon()
         }
     }
 

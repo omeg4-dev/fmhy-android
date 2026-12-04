@@ -97,6 +97,8 @@ import io.github.omeg4dev.fmhy.data.ColorSource
 import io.github.omeg4dev.fmhy.data.ThemeMode
 import io.github.omeg4dev.fmhy.nav.BottomBarStyle
 import io.github.omeg4dev.fmhy.theme.ACCENT_PRESETS
+import io.github.omeg4dev.fmhy.theme.CHRISTMAS_PALETTE
+import io.github.omeg4dev.fmhy.theme.ChristmasSeason
 import io.github.omeg4dev.fmhy.theme.LocalIsDarkTheme
 import io.github.omeg4dev.fmhy.theme.colors
 import io.github.omeg4dev.fmhy.theme.paletteColorScheme
@@ -117,6 +119,8 @@ fun AppearancePage(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val appearance = state.appearance
+    val christmasPrefs by viewModel.christmasPrefs.collectAsStateWithLifecycle()
+    val inSeason = remember { ChristmasSeason.inSeason(ChristmasSeason.today()) }
     val previewEntry by viewModel.previewEntry.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val isDark = LocalIsDarkTheme.current
@@ -136,6 +140,7 @@ fun AppearancePage(
         contentWindowInsets = WindowInsets.navigationBars,
         modifier = modifier,
     ) { innerPadding ->
+        val eChristmas = SettingsCatalog.appearanceChristmas
         val eTheme = SettingsCatalog.appearanceTheme
         val ePureBlack = SettingsCatalog.appearancePureBlack
         val eAccent = SettingsCatalog.appearanceAccentColor
@@ -143,14 +148,15 @@ fun AppearancePage(
         val eTextSize = SettingsCatalog.appearanceTextSize
         val eAppIcon = SettingsCatalog.appearanceAppIcon
 
-        val sectionSettingIds = remember {
-            listOf(
-                listOf(eTheme.id, ePureBlack.id),
-                listOf(eAccent.id),
-                listOf(eTextSize.id),
-                listOf(eBottomBar.id),
-                listOf(eAppIcon.id),
-            )
+        val sectionSettingIds = remember(inSeason) {
+            buildList {
+                if (inSeason) add(listOf(eChristmas.id))
+                add(listOf(eTheme.id, ePureBlack.id))
+                add(listOf(eAccent.id))
+                add(listOf(eTextSize.id))
+                add(listOf(eBottomBar.id))
+                add(listOf(eAppIcon.id))
+            }
         }
         val listState = rememberFocusedListState(sectionSettingIds)
 
@@ -163,6 +169,22 @@ fun AppearancePage(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (inSeason) {
+                item {
+                    SettingsSection {
+                        SwitchRow(
+                            title = eChristmas.title,
+                            summary = eChristmas.description,
+                            checked = christmasPrefs.mode,
+                            settingId = eChristmas.id,
+                            onChange = { enabled ->
+                                if (enabled) viewModel.enableChristmas() else viewModel.disableChristmas()
+                            },
+                        )
+                    }
+                }
+            }
+
             // Theme section
             item {
                 SettingsSection(title = eTheme.title) {
@@ -352,7 +374,8 @@ fun AppearancePage(
 
                     if (appearance.colorSource == ColorSource.FMHY) {
                         var showCustomDialog by remember { mutableStateOf(false) }
-                        val isCustomSelected = ACCENT_PRESETS.none { it.seed == appearance.accentSeed }
+                        val isCustomSelected = ACCENT_PRESETS.none { it.seed == appearance.accentSeed } &&
+                            (!inSeason || appearance.accentSeed != CHRISTMAS_PALETTE.seed)
 
                         SettingsDivider()
 
@@ -393,6 +416,65 @@ fun AppearancePage(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = null,
                                             tint = if (swatch.luminance() > 0.4f) Color.Black else Color.White,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (inSeason) {
+                                val christmasRed = CHRISTMAS_PALETTE.colors(isDark).accent
+                                val christmasGreen = Color(0xFF2E7D32)
+                                val isChristmasSelected = appearance.accentSeed == CHRISTMAS_PALETTE.seed
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .then(
+                                            if (isChristmasSelected) {
+                                                Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .clip(CircleShape)
+                                        .selectable(
+                                            selected = isChristmasSelected,
+                                            role = Role.RadioButton,
+                                            onClick = {
+                                                haptics.tick()
+                                                viewModel.applyChristmasPalette()
+                                            }
+                                        )
+                                        .semantics { contentDescription = "Christmas" },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val w = size.width
+                                        val h = size.height
+                                        drawPath(
+                                            path = Path().apply {
+                                                moveTo(0f, 0f)
+                                                lineTo(w, 0f)
+                                                lineTo(0f, h)
+                                                close()
+                                            },
+                                            color = christmasRed,
+                                        )
+                                        drawPath(
+                                            path = Path().apply {
+                                                moveTo(w, 0f)
+                                                lineTo(w, h)
+                                                lineTo(0f, h)
+                                                close()
+                                            },
+                                            color = christmasGreen,
+                                        )
+                                    }
+                                    if (isChristmasSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
                                             modifier = Modifier.size(20.dp),
                                         )
                                     }
@@ -612,7 +694,17 @@ fun AppearancePage(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         maxItemsInEachRow = 4,
                     ) {
-                        AppIcon.entries.filter { !it.hidden && it.light == showLight }.forEach { icon ->
+                        val icons = remember(showLight, inSeason, appearance.appIcon) {
+                            val base = AppIcon.entries.filter {
+                                !it.hidden && it != AppIcon.CHRISTMAS && it.light == showLight
+                            }
+                            if (inSeason || appearance.appIcon == AppIcon.CHRISTMAS) {
+                                listOf(AppIcon.CHRISTMAS) + base
+                            } else {
+                                base
+                            }
+                        }
+                        icons.forEach { icon ->
                             val isSelected = selectedIcon == icon
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -724,7 +816,7 @@ fun AppearancePage(
                             Spacer(modifier = Modifier.height(12.dp))
 
                             Text(
-                                text = "Your launcher may take a moment to update, and the app may close once.",
+                                text = "The new icon appears after you leave the app. Some launchers remove the app from the home screen when its icon changes; add it again from the app drawer if needed.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -750,7 +842,11 @@ fun AppearancePage(
                                 Button(
                                     onClick = {
                                         haptics.success()
-                                        viewModel.setAppIcon(selectedIcon)
+                                        if (selectedIcon == AppIcon.CHRISTMAS) {
+                                            viewModel.applyChristmasIcon()
+                                        } else {
+                                            viewModel.setAppIcon(selectedIcon)
+                                        }
                                     },
                                 ) {
                                     Text("Apply")
@@ -809,6 +905,7 @@ private fun iconForegroundRes(icon: AppIcon): Int = when (icon) {
     AppIcon.GREEN_LIGHT -> R.drawable.ic_launcher_fg_green_light
     AppIcon.RED -> R.drawable.ic_launcher_fg_red
     AppIcon.RED_LIGHT -> R.drawable.ic_launcher_fg_red_light
+    AppIcon.CHRISTMAS -> R.drawable.ic_launcher_fg_christmas
 }
 
 @Composable

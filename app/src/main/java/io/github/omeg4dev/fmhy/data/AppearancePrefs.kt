@@ -22,3 +22,9 @@ data class Appearance(
     val appIcon: AppIcon = AppIcon.DEFAULT,
     val bottomBarStyle: BottomBarStyle = BottomBarStyle.CLASSIC,
 )
+
+data class ChristmasPrefs(
+    val mode: Boolean = false,
+    val askedSeason: Int = 0,
+    val iconPromptSeason: Int = 0,
+)

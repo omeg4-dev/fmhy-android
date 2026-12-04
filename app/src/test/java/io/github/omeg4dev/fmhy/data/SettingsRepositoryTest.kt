@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.omeg4dev.fmhy.data.adblock.FilterListCatalog
 import io.github.omeg4dev.fmhy.data.model.ChangeKind
 import io.github.omeg4dev.fmhy.nav.BottomBarStyle
+import io.github.omeg4dev.fmhy.theme.CHRISTMAS_PALETTE
 import io.github.omeg4dev.fmhy.ui.home.HomeBlock
 import io.github.omeg4dev.fmhy.ui.home.HomeLayout
 import io.github.omeg4dev.fmhy.ui.whatsnew.WhatsNewFilterPrefs
@@ -750,5 +751,127 @@ class SettingsRepositoryTest {
             SavedViewPrefs(sort = SavedSort.RECENT, groupBySection = true),
             repo.savedViewPrefs.first(),
         )
+    }
+
+    @Test
+    fun testChristmasAskedAndIconPromptRoundTrip() = runTest {
+        val (repo, _) = createRepository(this)
+        assertEquals(ChristmasPrefs(), repo.christmasPrefs.first())
+
+        repo.markChristmasAsked(2026)
+        repo.markChristmasIconPrompted(2026)
+
+        assertEquals(
+            ChristmasPrefs(mode = false, askedSeason = 2026, iconPromptSeason = 2026),
+            repo.christmasPrefs.first(),
+        )
+    }
+
+    @Test
+    fun testChristmasApplyPaletteTwiceKeepsOriginalPrev() = runTest {
+        val (repo, rawStore) = createRepository(this)
+        val blueSeed = 0xFF1E88E5.toInt()
+        repo.setAccentSeed(blueSeed)
+        repo.setColorSource(ColorSource.MATERIAL_YOU)
+
+        repo.applyChristmasPalette()
+        repo.applyChristmasPalette()
+
+        val appearance = repo.appearance.first()
+        assertEquals(CHRISTMAS_PALETTE.seed, appearance.accentSeed)
+        assertEquals(ColorSource.FMHY, appearance.colorSource)
+        assertEquals(blueSeed, rawStore.data.first()[SettingsKeys.KEY_CHRISTMAS_PREV_SEED])
+        assertEquals(ColorSource.MATERIAL_YOU.name, rawStore.data.first()[SettingsKeys.KEY_CHRISTMAS_PREV_COLOR_SOURCE])
+
+        repo.restoreChristmasPalette()
+        val restored = repo.appearance.first()
+        assertEquals(blueSeed, restored.accentSeed)
+        assertEquals(ColorSource.MATERIAL_YOU, restored.colorSource)
+    }
+
+    @Test
+    fun testChristmasEnableThenDisableRestoresSeedMaterialYouAndIcon() = runTest {
+        val (repo, _) = createRepository(this)
+        val greenSeed = 0xFF43A047.toInt()
+        repo.setAccentSeed(greenSeed)
+        repo.setColorSource(ColorSource.MATERIAL_YOU)
+        repo.setAppIcon(AppIcon.BLUE_LIGHT)
+
+        repo.enableChristmas()
+        assertTrue(repo.christmasPrefs.first().mode)
+        assertEquals(CHRISTMAS_PALETTE.seed, repo.appearance.first().accentSeed)
+        assertEquals(ColorSource.FMHY, repo.appearance.first().colorSource)
+        assertEquals(AppIcon.CHRISTMAS, repo.appearance.first().appIcon)
+
+        repo.disableChristmas()
+        assertFalse(repo.christmasPrefs.first().mode)
+        assertEquals(greenSeed, repo.appearance.first().accentSeed)
+        assertEquals(ColorSource.MATERIAL_YOU, repo.appearance.first().colorSource)
+        assertEquals(AppIcon.BLUE_LIGHT, repo.appearance.first().appIcon)
+    }
+
+    @Test
+    fun testChristmasDisableKeepsUserPickedPaletteAndIcon() = runTest {
+        val (repo, _) = createRepository(this)
+        val initialSeed = 0xFF7C5CFF.toInt()
+        val pickedSeed = 0xFF00897B.toInt()
+        repo.setAccentSeed(initialSeed)
+        repo.setAppIcon(AppIcon.DEFAULT)
+
+        repo.enableChristmas()
+        repo.setAccentSeed(pickedSeed)
+        repo.setAppIcon(AppIcon.RED)
+
+        repo.disableChristmas()
+        assertFalse(repo.christmasPrefs.first().mode)
+        assertEquals(pickedSeed, repo.appearance.first().accentSeed)
+        assertEquals(AppIcon.RED, repo.appearance.first().appIcon)
+    }
+
+    @Test
+    fun testReconcileChristmasInAndOutOfSeason() = runTest {
+        val (repo, rawStore) = createRepository(this)
+        val origSeed = 0xFF1E88E5.toInt()
+        repo.setAccentSeed(origSeed)
+        repo.setColorSource(ColorSource.MATERIAL_YOU)
+        repo.setAppIcon(AppIcon.GREEN)
+
+        repo.enableChristmas()
+
+        // In season -> does nothing
+        repo.reconcileChristmas(java.time.LocalDate.of(2026, 12, 10))
+        assertTrue(repo.christmasPrefs.first().mode)
+        assertEquals(CHRISTMAS_PALETTE.seed, repo.appearance.first().accentSeed)
+        assertEquals(AppIcon.CHRISTMAS, repo.appearance.first().appIcon)
+
+        // Out of season -> restores palette + clears mode, but keeps CHRISTMAS icon and PREV icon
+        repo.reconcileChristmas(java.time.LocalDate.of(2027, 1, 10))
+        assertFalse(repo.christmasPrefs.first().mode)
+        assertEquals(origSeed, repo.appearance.first().accentSeed)
+        assertEquals(ColorSource.MATERIAL_YOU, repo.appearance.first().colorSource)
+        assertEquals(AppIcon.CHRISTMAS, repo.appearance.first().appIcon)
+        assertEquals(AppIcon.GREEN.name, rawStore.data.first()[SettingsKeys.KEY_CHRISTMAS_PREV_ICON])
+
+        // Explicit restoreChristmasIcon() afterwards restores the saved previous icon
+        repo.restoreChristmasIcon()
+        assertEquals(AppIcon.GREEN, repo.appearance.first().appIcon)
+    }
+
+    @Test
+    fun testChristmasRestoreInvalidOrHiddenPrevIconFallsBackToDefault() = runTest {
+        val (repo, rawStore) = createRepository(this)
+        rawStore.edit {
+            it[SettingsKeys.KEY_APP_ICON] = AppIcon.CHRISTMAS.name
+            it[SettingsKeys.KEY_CHRISTMAS_PREV_ICON] = AppIcon.BLACK.name
+        }
+        repo.restoreChristmasIcon()
+        assertEquals(AppIcon.DEFAULT, repo.appearance.first().appIcon)
+
+        rawStore.edit {
+            it[SettingsKeys.KEY_APP_ICON] = AppIcon.CHRISTMAS.name
+            it[SettingsKeys.KEY_CHRISTMAS_PREV_ICON] = "NON_EXISTENT_ICON"
+        }
+        repo.restoreChristmasIcon()
+        assertEquals(AppIcon.DEFAULT, repo.appearance.first().appIcon)
     }
 }

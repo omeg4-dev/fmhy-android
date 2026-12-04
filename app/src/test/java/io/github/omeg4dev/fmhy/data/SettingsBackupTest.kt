@@ -82,6 +82,7 @@ class SettingsBackupTest {
         source.setWebsiteStyle(true)
         source.setAppIcon(AppIcon.UWU)
         source.setBottomBarStyle(BottomBarStyle.FLOATING)
+        source.enableChristmas()
 
         // Home, Browser, Blocking (including Set<String> and String rules), Notifications, Data
         source.updateHome {
@@ -147,6 +148,7 @@ class SettingsBackupTest {
         assertEquals(source.dataPrefs.first(), target.dataPrefs.first())
         assertEquals(source.reportOfferCrashes.first(), target.reportOfferCrashes.first())
         assertEquals(source.savedViewPrefs.first(), target.savedViewPrefs.first())
+        assertEquals(source.christmasPrefs.first().mode, target.christmasPrefs.first().mode)
     }
 
     @Test

@@ -65,6 +65,7 @@ enum class AppIcon(val label: String, val light: Boolean = false, val hidden: Bo
     GREEN_LIGHT("Green", light = true),
     RED_LIGHT("Red", light = true),
     BLACK("Black", hidden = true),
+    CHRISTMAS("Christmas"),
 }
 enum class UpdateInterval(val hours: Long) { H12(12), DAILY(24), WEEKLY(168) }
 enum class UpdateCheckInterval(val hours: Long) { H6(6), H12(12), H24(24), WEEK(168) }

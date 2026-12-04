@@ -7,8 +7,11 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import io.github.omeg4dev.fmhy.browser.download.DownloadService
+import io.github.omeg4dev.fmhy.data.AppIcon
 import io.github.omeg4dev.fmhy.di.AppContainer
 import io.github.omeg4dev.fmhy.di.DefaultAppContainer
+import io.github.omeg4dev.fmhy.shortcuts.AppIconSwitcher
+import io.github.omeg4dev.fmhy.theme.ChristmasSeason
 import io.github.omeg4dev.fmhy.work.NetworkPolicy
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -23,6 +26,9 @@ class FmhyApp : Application() {
 
     lateinit var crashReportStore: io.github.omeg4dev.fmhy.report.CrashReportStore
         private set
+
+    @Volatile
+    private var pendingIcon: AppIcon? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -140,14 +146,16 @@ class FmhyApp : Application() {
             }
         }
 
+        reconcileChristmas()
+
         ProcessLifecycleOwner.get().lifecycleScope.launch {
             try {
                 container.settingsRepository.appearance
                     .map { it.appIcon }
                     .distinctUntilChanged()
-                    .collect { icon -> io.github.omeg4dev.fmhy.shortcuts.AppIconSwitcher.apply(this@FmhyApp, icon) }
+                    .collect { icon -> pendingIcon = icon }
             } catch (e: Exception) {
-                Log.e("FmhyApp", "Failed to apply app icon: ${e.message}", e)
+                Log.e("FmhyApp", "Failed to observe app icon: ${e.message}", e)
             }
         }
 
@@ -156,12 +164,36 @@ class FmhyApp : Application() {
                 container.visitTracker.onStart()
                 DownloadService.clearFinished(this@FmhyApp)
                 container.fmhyXSync?.onForeground()
+                reconcileChristmas()
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 container.visitTracker.onStop()
+                applyPendingIcon()
             }
         })
+    }
+
+    private fun applyPendingIcon() {
+        val icon = pendingIcon ?: return
+        @Suppress("TooGenericExceptionCaught")
+        try {
+            AppIconSwitcher.apply(this, icon)
+        } catch (e: Exception) {
+            Log.e("FmhyApp", "Failed to apply app icon: ${e.message}", e)
+        }
+    }
+
+    private fun reconcileChristmas() {
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            @Suppress("TooGenericExceptionCaught")
+            try {
+                container.settingsRepository.reconcileChristmas(ChristmasSeason.today())
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e("FmhyApp", "Failed to reconcile Christmas mode: ${e.message}", e)
+            }
+        }
     }
 }
 

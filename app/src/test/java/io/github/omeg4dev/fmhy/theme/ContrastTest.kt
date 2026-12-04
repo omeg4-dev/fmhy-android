@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ContrastTest {
 
-    private val testSeeds = (ACCENT_PALETTES.map { it.seed } + 0xFF7C5CFF.toInt()).distinct()
+    private val testSeeds = (ACCENT_PALETTES.map { it.seed } + CHRISTMAS_PALETTE.seed + 0xFF7C5CFF.toInt()).distinct()
 
     @Test
     fun testPaletteContrastRequirements() {

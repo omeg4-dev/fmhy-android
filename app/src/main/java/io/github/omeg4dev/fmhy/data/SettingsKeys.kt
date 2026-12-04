@@ -27,6 +27,14 @@ internal object SettingsKeys {
     val KEY_BOTTOM_BAR_STYLE = stringPreferencesKey("appearance_bottom_bar_style")
     val KEY_ONBOARDING_VERSION = intPreferencesKey("onboarding_version")
 
+    // Christmas
+    val KEY_CHRISTMAS_MODE = booleanPreferencesKey("christmas_mode")
+    val KEY_CHRISTMAS_ASKED_SEASON = intPreferencesKey("christmas_asked_season")
+    val KEY_CHRISTMAS_ICON_PROMPT_SEASON = intPreferencesKey("christmas_icon_prompt_season")
+    val KEY_CHRISTMAS_PREV_SEED = intPreferencesKey("christmas_prev_seed")
+    val KEY_CHRISTMAS_PREV_COLOR_SOURCE = stringPreferencesKey("christmas_prev_color_source")
+    val KEY_CHRISTMAS_PREV_ICON = stringPreferencesKey("christmas_prev_icon")
+
     // Home
     val KEY_HOME_BLOCKS = stringPreferencesKey("home_blocks")
     val KEY_HOME_PERSONAL_HOME = booleanPreferencesKey("home_personal_home")

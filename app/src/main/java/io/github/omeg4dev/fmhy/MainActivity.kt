@@ -30,6 +30,7 @@ import io.github.omeg4dev.fmhy.di.AppContainer
 import io.github.omeg4dev.fmhy.theme.FMHYTheme
 import io.github.omeg4dev.fmhy.ui.common.GesturePrefs
 import io.github.omeg4dev.fmhy.ui.common.SectionNamePrefs
+import io.github.omeg4dev.fmhy.ui.home.LaunchSnow
 import io.github.omeg4dev.fmhy.update.EXTRA_SHOW_UPDATE
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val container = (application as FmhyApp).container
+        if (savedInstanceState == null) LaunchSnow.arm()
 
         lifecycleScope.launch {
             container.isInitialized.first { it }

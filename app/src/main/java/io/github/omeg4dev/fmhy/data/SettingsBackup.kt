@@ -127,6 +127,12 @@ internal object SettingsBackup {
         SettingsKeys.KEY_PROTECTION_PROXY_HOST,
         SettingsKeys.KEY_PROTECTION_PROXY_PORT,
         SettingsKeys.KEY_PROTECTION_PROXY_ALLOW_JS,
+        // Christmas device/seasonal state
+        SettingsKeys.KEY_CHRISTMAS_ASKED_SEASON,
+        SettingsKeys.KEY_CHRISTMAS_ICON_PROMPT_SEASON,
+        SettingsKeys.KEY_CHRISTMAS_PREV_SEED,
+        SettingsKeys.KEY_CHRISTMAS_PREV_COLOR_SOURCE,
+        SettingsKeys.KEY_CHRISTMAS_PREV_ICON,
     )
 
     private val specs: List<KeySpec<*>> = listOf(
@@ -146,6 +152,7 @@ internal object SettingsBackup {
         KeySpec.Bool(SettingsKeys.KEY_WEBSITE_STYLE),
         KeySpec.Str(SettingsKeys.KEY_APP_ICON),
         KeySpec.Str(SettingsKeys.KEY_BOTTOM_BAR_STYLE),
+        KeySpec.Bool(SettingsKeys.KEY_CHRISTMAS_MODE),
 
         // Home
         KeySpec.Str(SettingsKeys.KEY_HOME_BLOCKS),

@@ -20,7 +20,7 @@ class CalloutColorsTest {
             Triple("pureBlack", true, true),
         )
 
-        for (palette in ACCENT_PALETTES) {
+        for (palette in ACCENT_PALETTES + CHRISTMAS_PALETTE) {
             for ((modeName, dark, isPureBlack) in modes) {
                 val callout = calloutColorsForSeed(palette.seed, dark)
                 val baseScheme = paletteColorScheme(palette.seed, dark)
@@ -110,7 +110,7 @@ class CalloutColorsTest {
     fun testPresetCalloutSets() {
         // Teal, Green, Lime -> BLUE; the other 7 -> GREEN_TEAL.
         val bluePresets = setOf("Teal", "Green", "Lime")
-        for (palette in ACCENT_PALETTES) {
+        for (palette in ACCENT_PALETTES + CHRISTMAS_PALETTE) {
             val expected = if (palette.name in bluePresets) CalloutSet.BLUE else CalloutSet.GREEN_TEAL
             assertEquals(
                 "Palette ${palette.name} expected calloutSet $expected, got ${palette.calloutSet}",
@@ -204,6 +204,10 @@ class CalloutColorsTest {
             assertEquals(preset.name, palette?.name)
             assertEquals(preset.seed, palette?.seed)
         }
+
+        val christmasPalette = paletteFor(CHRISTMAS_PALETTE.seed)
+        assertNotNull("paletteFor(CHRISTMAS_PALETTE.seed) returned null", christmasPalette)
+        assertEquals(CHRISTMAS_PALETTE, christmasPalette)
 
         val unknownPalette = paletteFor(0x12345678)
         assertNull("Expected unknown seed to return null", unknownPalette)

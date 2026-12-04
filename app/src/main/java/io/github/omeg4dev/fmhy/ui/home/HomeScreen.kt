@@ -62,10 +62,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import io.github.omeg4dev.fmhy.SectionNavKey
 import io.github.omeg4dev.fmhy.WhatsNewNavKey
+import io.github.omeg4dev.fmhy.browser.animationsOn
+import io.github.omeg4dev.fmhy.data.AppIcon
 import io.github.omeg4dev.fmhy.data.ProtectionPrefs
 import io.github.omeg4dev.fmhy.data.ProxyMode
 import io.github.omeg4dev.fmhy.data.link.CrossLinks
 import io.github.omeg4dev.fmhy.data.user.Pin
+import io.github.omeg4dev.fmhy.theme.ChristmasSeason
 import io.github.omeg4dev.fmhy.ui.common.CheckLinkIcon
 import io.github.omeg4dev.fmhy.ui.common.EntryDetailBottomSheet
 import io.github.omeg4dev.fmhy.ui.onboarding.ONBOARDING_VERSION
@@ -175,10 +178,17 @@ fun HomeScreen(
         }
     }
 
-    val screenSwipeHintShown by container.settingsRepository.screenSwipeHintShown.collectAsStateWithLifecycle(initialValue = true)
+    val screenSwipeHintOrNull by container.settingsRepository.screenSwipeHintShown.collectAsStateWithLifecycle(initialValue = null)
     val onboardingVersion by container.settingsRepository.onboardingVersion.collectAsStateWithLifecycle(initialValue = -1)
+    val context = LocalContext.current
+    val today = remember { ChristmasSeason.today() }
+    val inSeason = remember(today) { ChristmasSeason.inSeason(today) }
+    val seasonYear = remember(today) { ChristmasSeason.seasonYear(today) }
+    val christmasPrefsOrNull by container.settingsRepository.christmasPrefs.collectAsStateWithLifecycle(initialValue = null)
+    val appearanceOrNull by container.settingsRepository.appearance.collectAsStateWithLifecycle(initialValue = null)
+    val pastSeason = remember(today) { ChristmasSeason.lastSeasonYear(today) }
 
-    if (!screenSwipeHintShown && onboardingVersion >= ONBOARDING_VERSION) {
+    if (screenSwipeHintOrNull == false && onboardingVersion >= ONBOARDING_VERSION) {
         AlertDialog(
             onDismissRequest = {
                 scope.launch { container.settingsRepository.setScreenSwipeHintShown(true) }
@@ -199,12 +209,100 @@ fun HomeScreen(
         )
     }
 
+    val showChristmasDialog = inSeason &&
+        onboardingVersion >= ONBOARDING_VERSION &&
+        screenSwipeHintOrNull == true &&
+        pendingCrash == null &&
+        christmasPrefsOrNull?.let { it.askedSeason != seasonYear } == true
+
+    if (showChristmasDialog) {
+        ChristmasDialog(
+            onTurnOn = {
+                scope.launch {
+                    // Mode first, so the launch snow (waiting for this dialog) sees it on.
+                    container.settingsRepository.enableChristmas()
+                    container.settingsRepository.markChristmasAsked(seasonYear)
+                }
+            },
+            onNoThanks = {
+                scope.launch { container.settingsRepository.markChristmasAsked(seasonYear) }
+            },
+        )
+    }
+
+    val showChristmasIconOverDialog = !inSeason &&
+        appearanceOrNull?.appIcon == AppIcon.CHRISTMAS &&
+        onboardingVersion >= ONBOARDING_VERSION &&
+        screenSwipeHintOrNull == true &&
+        pendingCrash == null &&
+        !showChristmasDialog &&
+        christmasPrefsOrNull?.let { it.iconPromptSeason != pastSeason } == true
+
+    if (showChristmasIconOverDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                scope.launch { container.settingsRepository.markChristmasIconPrompted(pastSeason) }
+            },
+            title = { Text("Christmas is over") },
+            text = {
+                Text(
+                    "Switch back to your previous app icon?\n\n" +
+                        "Some launchers remove the app from the home screen when its icon changes. If that happens, add FMHY again from the app drawer."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            container.settingsRepository.markChristmasIconPrompted(pastSeason)
+                            container.settingsRepository.restoreChristmasIcon()
+                        }
+                    }
+                ) {
+                    Text("Switch back")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch { container.settingsRepository.markChristmasIconPrompted(pastSeason) }
+                    }
+                ) {
+                    Text("Keep for now")
+                }
+            },
+        )
+    }
+
+    val christmasActive = inSeason && christmasPrefsOrNull?.mode == true
+    val wordmarkSnow = remember { WordmarkSnowState() }
+    LaunchedEffect(christmasActive) {
+        if (!christmasActive) wordmarkSnow.clear()
+    }
+
+    var showSnow by rememberSaveable { mutableStateOf(false) }
+    // The launch snow is decided once per fresh open, as soon as the prefs are loaded and the
+    // Christmas dialog is not up; reaching Home later in the same launch never starts it.
+    val launchSnowDecidable = christmasPrefsOrNull != null &&
+        onboardingVersion >= 0 &&
+        screenSwipeHintOrNull != null &&
+        !showChristmasDialog
+    LaunchedEffect(launchSnowDecidable) {
+        if (launchSnowDecidable && LaunchSnow.consume()) {
+            showSnow = inSeason &&
+                onboardingVersion >= ONBOARDING_VERSION &&
+                christmasPrefsOrNull?.mode == true &&
+                animationsOn(context)
+        }
+    }
+
     LaunchedEffect(nav) {
         nav.reselect.filter { it == Tab.BROWSE }.collect {
             listState.animateScrollToItem(0)
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         snackbarHost = {
             SnackbarHost(
@@ -225,7 +323,7 @@ fun HomeScreen(
                                 modifier = Modifier.size(28.dp),
                             )
                             Spacer(Modifier.width(10.dp))
-                            FmhyWordmark()
+                            FmhyWordmark(snow = if (christmasActive) wordmarkSnow else null)
                         }
                     }
                 },
@@ -535,6 +633,15 @@ fun HomeScreen(
     }
 }
 }
+        if (christmasActive) {
+            WordmarkSnowOverlay(state = wordmarkSnow)
+        }
+        if (showSnow) {
+            SnowOverlay(
+                onFinish = { showSnow = false },
+            )
+        }
+    }
 
     if (detailEntry != null) {
         val pick = detailEntry!!

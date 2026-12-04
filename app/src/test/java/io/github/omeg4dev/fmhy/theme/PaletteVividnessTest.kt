@@ -50,7 +50,7 @@ class PaletteVividnessTest {
 
         val failures = mutableListOf<String>()
 
-        for (palette in ACCENT_PALETTES) {
+        for (palette in ACCENT_PALETTES + CHRISTMAS_PALETTE) {
             for (dark in listOf(false, true)) {
                 val modeStr = if (dark) "dark" else "light"
                 val seedScheme = seedColorScheme(palette.seed, dark)

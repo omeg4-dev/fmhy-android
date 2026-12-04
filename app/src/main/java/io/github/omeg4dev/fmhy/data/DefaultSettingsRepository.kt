@@ -2,12 +2,19 @@ package io.github.omeg4dev.fmhy.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_ACCENT_SEED
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_APP_ICON
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_BLOCKING_ENABLED_LISTS
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_BOTTOM_BAR_STYLE
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHRISTMAS_ASKED_SEASON
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHRISTMAS_ICON_PROMPT_SEASON
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHRISTMAS_MODE
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHRISTMAS_PREV_COLOR_SOURCE
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHRISTMAS_PREV_ICON
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHRISTMAS_PREV_SEED
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_COLOR_SOURCE
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_FOLLOW_NOTIFY_PROMPT_SHOWN
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_GESTURE_HINT_SHOWN
@@ -35,8 +42,11 @@ import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_WHATSNEW_FILTER_TYPES
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_WHATSNEW_REMEMBER_FILTERS
 import io.github.omeg4dev.fmhy.data.adblock.FilterListCatalog
 import io.github.omeg4dev.fmhy.nav.BottomBarStyle
+import io.github.omeg4dev.fmhy.theme.CHRISTMAS_PALETTE
+import io.github.omeg4dev.fmhy.theme.ChristmasSeason
 import io.github.omeg4dev.fmhy.ui.whatsnew.WhatsNewFilterCodec
 import io.github.omeg4dev.fmhy.ui.whatsnew.WhatsNewFilterPrefs
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -438,5 +448,131 @@ class DefaultSettingsRepository(
 
     override suspend fun restoreSettings(settings: JsonObject) {
         SettingsBackup.restore(dataStore, settings)
+    }
+
+    // --- Christmas ---
+    override val christmasPrefs: Flow<ChristmasPrefs> = dataStore.data.map { prefs ->
+        ChristmasPrefs(
+            mode = prefs[KEY_CHRISTMAS_MODE] ?: false,
+            askedSeason = prefs[KEY_CHRISTMAS_ASKED_SEASON] ?: 0,
+            iconPromptSeason = prefs[KEY_CHRISTMAS_ICON_PROMPT_SEASON] ?: 0,
+        )
+    }.distinctUntilChanged()
+
+    override suspend fun markChristmasAsked(season: Int) {
+        dataStore.edit { prefs ->
+            prefs[KEY_CHRISTMAS_ASKED_SEASON] = season
+        }
+    }
+
+    override suspend fun markChristmasIconPrompted(season: Int) {
+        dataStore.edit { prefs ->
+            prefs[KEY_CHRISTMAS_ICON_PROMPT_SEASON] = season
+        }
+    }
+
+    override suspend fun enableChristmas() {
+        dataStore.edit { prefs ->
+            prefs[KEY_CHRISTMAS_MODE] = true
+            applyChristmasPaletteTo(prefs)
+            applyChristmasIconTo(prefs)
+        }
+    }
+
+    override suspend fun disableChristmas() {
+        dataStore.edit { prefs ->
+            prefs[KEY_CHRISTMAS_MODE] = false
+            restoreChristmasPaletteFrom(prefs)
+            restoreChristmasIconFrom(prefs)
+        }
+    }
+
+    override suspend fun applyChristmasPalette() {
+        dataStore.edit { prefs ->
+            applyChristmasPaletteTo(prefs)
+        }
+    }
+
+    override suspend fun applyChristmasIcon() {
+        dataStore.edit { prefs ->
+            applyChristmasIconTo(prefs)
+        }
+    }
+
+    override suspend fun restoreChristmasPalette() {
+        dataStore.edit { prefs ->
+            restoreChristmasPaletteFrom(prefs)
+        }
+    }
+
+    override suspend fun restoreChristmasIcon() {
+        dataStore.edit { prefs ->
+            restoreChristmasIconFrom(prefs)
+        }
+    }
+
+    override suspend fun reconcileChristmas(today: LocalDate) {
+        if (ChristmasSeason.inSeason(today)) return
+        dataStore.edit { prefs ->
+            if (prefs[KEY_CHRISTMAS_MODE] == true) {
+                prefs[KEY_CHRISTMAS_MODE] = false
+            }
+            restoreChristmasPaletteFrom(prefs)
+        }
+    }
+
+    private fun applyChristmasPaletteTo(prefs: MutablePreferences) {
+        val currentSeed = prefs[KEY_ACCENT_SEED] ?: DEFAULT_ACCENT_SEED
+        val currentSource = parseColorSource(prefs[KEY_COLOR_SOURCE])
+        if (currentSeed != CHRISTMAS_PALETTE.seed || currentSource != ColorSource.FMHY) {
+            prefs[KEY_CHRISTMAS_PREV_SEED] = currentSeed
+            prefs[KEY_CHRISTMAS_PREV_COLOR_SOURCE] = currentSource.name
+            prefs[KEY_ACCENT_SEED] = CHRISTMAS_PALETTE.seed
+            prefs[KEY_COLOR_SOURCE] = ColorSource.FMHY.name
+        }
+    }
+
+    private fun applyChristmasIconTo(prefs: MutablePreferences) {
+        val currentIcon = parseVisibleAppIcon(prefs[KEY_APP_ICON])
+        if (currentIcon != AppIcon.CHRISTMAS) {
+            prefs[KEY_CHRISTMAS_PREV_ICON] = currentIcon.name
+            prefs[KEY_APP_ICON] = AppIcon.CHRISTMAS.name
+        }
+    }
+
+    private fun restoreChristmasPaletteFrom(prefs: MutablePreferences) {
+        if (prefs[KEY_ACCENT_SEED] == CHRISTMAS_PALETTE.seed) {
+            prefs[KEY_ACCENT_SEED] = prefs[KEY_CHRISTMAS_PREV_SEED] ?: DEFAULT_ACCENT_SEED
+            if (parseColorSource(prefs[KEY_COLOR_SOURCE]) == ColorSource.FMHY) {
+                prefs[KEY_COLOR_SOURCE] = parseColorSource(prefs[KEY_CHRISTMAS_PREV_COLOR_SOURCE]).name
+            }
+        }
+        prefs.remove(KEY_CHRISTMAS_PREV_SEED)
+        prefs.remove(KEY_CHRISTMAS_PREV_COLOR_SOURCE)
+    }
+
+    private fun restoreChristmasIconFrom(prefs: MutablePreferences) {
+        if (prefs[KEY_APP_ICON] == AppIcon.CHRISTMAS.name) {
+            prefs[KEY_APP_ICON] = parseVisibleAppIcon(prefs[KEY_CHRISTMAS_PREV_ICON]).name
+        }
+        prefs.remove(KEY_CHRISTMAS_PREV_ICON)
+    }
+
+    private fun parseColorSource(raw: String?): ColorSource =
+        try {
+            raw?.let { ColorSource.valueOf(it) } ?: ColorSource.FMHY
+        } catch (_: IllegalArgumentException) {
+            ColorSource.FMHY
+        }
+
+    private fun parseVisibleAppIcon(raw: String?): AppIcon =
+        try {
+            raw?.let { AppIcon.valueOf(it) }?.takeUnless { it.hidden } ?: AppIcon.DEFAULT
+        } catch (_: IllegalArgumentException) {
+            AppIcon.DEFAULT
+        }
+
+    private companion object {
+        const val DEFAULT_ACCENT_SEED = 0xFF7C5CFF.toInt()
     }
 }

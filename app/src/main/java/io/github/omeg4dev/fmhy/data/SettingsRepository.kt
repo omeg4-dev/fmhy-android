@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.omeg4dev.fmhy.nav.BottomBarStyle
 import io.github.omeg4dev.fmhy.ui.whatsnew.WhatsNewFilterPrefs
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
 
@@ -102,4 +103,16 @@ interface SettingsRepository {
 
     suspend fun exportSettings(): JsonObject = JsonObject(emptyMap())
     suspend fun restoreSettings(settings: JsonObject) {}
+
+    val christmasPrefs: Flow<ChristmasPrefs>
+        get() = kotlinx.coroutines.flow.flowOf(ChristmasPrefs())
+    suspend fun markChristmasAsked(season: Int) {}
+    suspend fun markChristmasIconPrompted(season: Int) {}
+    suspend fun enableChristmas() {}
+    suspend fun disableChristmas() {}
+    suspend fun applyChristmasPalette() {}
+    suspend fun applyChristmasIcon() {}
+    suspend fun restoreChristmasPalette() {}
+    suspend fun restoreChristmasIcon() {}
+    suspend fun reconcileChristmas(today: LocalDate) {}
 }

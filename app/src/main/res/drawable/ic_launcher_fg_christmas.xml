@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.86"
+        android:scaleY="0.86">
+
+        <!-- Neon glow under triangle: left edge green, top edge red (8 layers) -->
+        <path
+            android:pathData="M42.5,34 L42.5,74"
+            android:strokeWidth="22"
+            android:strokeColor="#1FD65F"
+            android:strokeAlpha="0.035"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L77.1,54"
+            android:strokeWidth="22"
+            android:strokeColor="#FF2A2A"
+            android:strokeAlpha="0.035"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L42.5,74"
+            android:strokeWidth="17"
+            android:strokeColor="#1FD65F"
+            android:strokeAlpha="0.05"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L77.1,54"
+            android:strokeWidth="17"
+            android:strokeColor="#FF2A2A"
+            android:strokeAlpha="0.05"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L42.5,74"
+            android:strokeWidth="13"
+            android:strokeColor="#1FD65F"
+            android:strokeAlpha="0.08"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L77.1,54"
+            android:strokeWidth="13"
+            android:strokeColor="#FF2A2A"
+            android:strokeAlpha="0.08"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L42.5,74"
+            android:strokeWidth="10"
+            android:strokeColor="#1FD65F"
+            android:strokeAlpha="0.12"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L77.1,54"
+            android:strokeWidth="10"
+            android:strokeColor="#FF2A2A"
+            android:strokeAlpha="0.12"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L42.5,74"
+            android:strokeWidth="7"
+            android:strokeColor="#1FD65F"
+            android:strokeAlpha="0.18"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L77.1,54"
+            android:strokeWidth="7"
+            android:strokeColor="#FF2A2A"
+            android:strokeAlpha="0.18"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L42.5,74"
+            android:strokeWidth="5"
+            android:strokeColor="#3DFF7A"
+            android:strokeAlpha="0.30"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L77.1,54"
+            android:strokeWidth="5"
+            android:strokeColor="#FF4D4D"
+            android:strokeAlpha="0.30"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L42.5,74"
+            android:strokeWidth="3.4"
+            android:strokeColor="#3DFF7A"
+            android:strokeAlpha="0.60"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L77.1,54"
+            android:strokeWidth="3.4"
+            android:strokeColor="#FF4D4D"
+            android:strokeAlpha="0.60"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L42.5,74"
+            android:strokeWidth="2.4"
+            android:strokeColor="#3DFF7A"
+            android:strokeAlpha="1.0"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M42.5,34 L77.1,54"
+            android:strokeWidth="2.4"
+            android:strokeColor="#FF4D4D"
+            android:strokeAlpha="1.0"
+            android:strokeLineCap="round" />
+
+        <!-- Logo triangle -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M42.5,34 L42.5,74 L77.1,54 Z" />
+
+        <!-- Santa hat body -->
+        <path
+            android:fillColor="#FFE53935"
+            android:pathData="M36.3,31.4 C37.0,22.8 43.2,18.8 51.4,20.2 C54.8,20.8 57.1,21.7 58.6,22.8 C54.7,24.2 52.0,27.5 50.2,33.8 Z" />
+        <!-- Shade on right/underside of hat -->
+        <path
+            android:fillColor="#FFB71C1C"
+            android:pathData="M45.0,32.7 C47.7,26.1 52.2,22.6 58.6,22.8 C54.7,24.2 52.0,27.5 50.2,33.8 Z" />
+        <!-- Soft fold/crease where tip flops over -->
+        <path
+            android:pathData="M51.2,22.2 C48.8,24.3 47.0,26.9 45.8,30.2"
+            android:strokeWidth="1.1"
+            android:strokeColor="#9E1B1B"
+            android:strokeLineCap="round" />
+        <!-- Highlight streak on left of body -->
+        <path
+            android:pathData="M38.5,28.5 C39.3,23.6 42.9,20.6 48.2,20.6"
+            android:strokeWidth="1.8"
+            android:strokeColor="#FF6B6B"
+            android:strokeAlpha="0.6"
+            android:strokeLineCap="round" />
+
+        <!-- Scalloped/fluffy fur band -->
+        <path
+            android:fillColor="#FFF5F5F5"
+            android:pathData="M36.51,29.02 C41.59,29.76 46.42,31.05 51.19,32.95 C53.40,33.96 52.32,38.02 49.89,37.78 Q48.21,38.21 46.97,36.95 Q45.27,37.42 44.03,36.16 Q42.33,36.64 41.10,35.37 Q39.40,35.85 38.16,34.59 Q36.46,35.06 35.21,33.85 C33.00,32.84 34.08,28.78 36.51,29.02 Z" />
+        <!-- Light grey shade along bottom of fur band -->
+        <path
+            android:fillColor="#FFD5D9E0"
+            android:pathData="M51.68,36.91 Q50.94,37.75 49.89,37.78 Q48.21,38.21 46.97,36.95 Q45.27,37.42 44.03,36.16 Q42.33,36.64 41.10,35.37 Q39.40,35.85 38.16,34.59 Q36.46,35.06 35.21,33.85 Q34.32,33.30 34.10,32.20 C39.85,34.31 45.64,35.87 51.68,36.91 Z" />
+
+        <!-- Fluffy pom-pom -->
+        <path
+            android:fillColor="#FFF5F5F5"
+            android:pathData="M59.0,18.8 A3.0,3.0 0 1 1 58.99,18.8 Z" />
+        <path
+            android:fillColor="#FFF5F5F5"
+            android:pathData="M61.75,21.80 Q62.56,23.27 60.94,23.74 Q60.47,25.36 59.00,24.55 Q57.53,25.36 57.06,23.74 Q55.44,23.27 56.25,21.80 Q55.44,20.33 57.06,19.86 Q57.53,18.24 59.00,19.05 Q60.47,18.24 60.94,19.86 Q62.56,20.33 61.75,21.80 Z" />
+        <!-- Shade crescent on pom-pom -->
+        <path
+            android:fillColor="#FFD5D9E0"
+            android:pathData="M56.5,23.8 A3.1,3.1 0 0 0 61.8,21.0 A2.7,2.7 0 0 1 56.5,23.8 Z" />
+
+        <!-- 3 six-armed snowflakes with tiny side branches -->
+        <path
+            android:pathData="M71.84,29.13 L77.16,30.87 M76.04,30.50 L76.88,29.94 M76.04,30.50 L76.39,31.45 M73.92,27.26 L75.08,32.74 M74.84,31.59 L75.74,32.03 M74.84,31.59 L74.19,32.36 M76.58,28.13 L72.42,31.87 M73.29,31.09 L73.36,32.09 M73.29,31.09 L72.30,30.91 M72.96,29.50 L72.12,30.06 M72.96,29.50 L72.61,28.55 M74.16,28.41 L73.26,27.97 M74.16,28.41 L74.81,27.64 M75.71,28.91 L75.64,27.91 M75.71,28.91 L76.70,29.09"
+            android:strokeWidth="0.8"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M25.38,61.18 L29.62,63.82 M28.73,63.27 L29.58,62.96 M28.73,63.27 L28.82,64.16 M27.59,60.00 L27.41,65.00 M27.45,63.95 L28.14,64.53 M27.45,63.95 L26.72,64.48 M29.71,61.33 L25.29,63.67 M26.22,63.18 L26.06,64.07 M26.22,63.18 L25.40,62.81 M26.27,61.73 L25.42,62.04 M26.27,61.73 L26.18,60.84 M27.55,61.05 L26.86,60.47 M27.55,61.05 L28.28,60.52 M28.78,61.82 L28.94,60.93 M28.78,61.82 L29.60,62.19"
+            android:strokeWidth="0.8"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M62.55,74.48 L68.45,75.52 M67.21,75.30 L68.02,74.58 M67.21,75.30 L67.72,76.26 M64.47,72.18 L66.53,77.82 M66.10,76.64 L67.12,76.97 M66.10,76.64 L65.52,77.55 M67.43,72.70 L63.57,77.30 M64.38,76.33 L64.61,77.39 M64.38,76.33 L63.30,76.30 M63.79,74.70 L62.98,75.42 M63.79,74.70 L63.28,73.74 M64.90,73.36 L63.88,73.03 M64.90,73.36 L65.48,72.45 M66.62,73.67 L66.39,72.61 M66.62,73.67 L67.70,73.70"
+            android:strokeWidth="0.8"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+
+        <!-- 5 varied snow dots -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillAlpha="0.85"
+            android:pathData="M64.5,33.6 A0.9,0.9 0 1 1 64.49,33.6 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillAlpha="0.95"
+            android:pathData="M82.5,41.8 A1.2,1.2 0 1 1 82.49,41.8 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillAlpha="0.60"
+            android:pathData="M29.5,44.8 A0.7,0.7 0 1 1 29.49,44.8 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillAlpha="0.75"
+            android:pathData="M30.5,75.45 A1.05,1.05 0 1 1 30.49,75.45 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillAlpha="0.90"
+            android:pathData="M50.5,79.7 A1.3,1.3 0 1 1 50.49,79.7 Z" />
+    </group>
+</vector>

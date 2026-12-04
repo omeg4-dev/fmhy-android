@@ -24,6 +24,7 @@ object AppIconSwitcher {
     const val ALIAS_RED = ".LauncherRed"
     const val ALIAS_RED_LIGHT = ".LauncherRedLight"
     const val ALIAS_BLACK = ".LauncherBlack"
+    const val ALIAS_CHRISTMAS = ".LauncherChristmas"
 
     val ALIAS_BY_ICON: Map<AppIcon, String> = mapOf(
         AppIcon.DEFAULT to ALIAS_DEFAULT,
@@ -40,6 +41,7 @@ object AppIconSwitcher {
         AppIcon.RED to ALIAS_RED,
         AppIcon.RED_LIGHT to ALIAS_RED_LIGHT,
         AppIcon.BLACK to ALIAS_BLACK,
+        AppIcon.CHRISTMAS to ALIAS_CHRISTMAS,
     )
 
     val ALL_ALIASES: List<String> = ALIAS_BY_ICON.values.toList()

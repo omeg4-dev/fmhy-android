@@ -2,6 +2,7 @@ package io.github.omeg4dev.fmhy.ui.settings
 
 import io.github.omeg4dev.fmhy.BuildConfig
 import io.github.omeg4dev.fmhy.SettingsPage
+import io.github.omeg4dev.fmhy.theme.ChristmasSeason
 
 data class SettingEntry(
     val id: String,              // "<prefix>.<snake_name>"; prefix = page where the setting was first added. Never renamed, even when the row moves (deep links and focus use it).
@@ -14,6 +15,13 @@ data class SettingEntry(
 
 object SettingsCatalog {
     // Appearance
+    val appearanceChristmas = SettingEntry(
+        id = "appearance.christmas",
+        page = SettingsPage.APPEARANCE,
+        title = "Christmas mode",
+        description = "Snow at launch, red and green colours, Christmas app icon",
+        keywords = listOf("christmas", "snow", "winter", "holiday", "festive"),
+    )
     val appearanceTheme = SettingEntry(
         id = "appearance.theme",
         page = SettingsPage.APPEARANCE,
@@ -930,8 +938,9 @@ object SettingsCatalog {
         keywords = listOf("setup", "onboarding", "walkthrough", "restart", "first-run"),
     )
 
-    val all: List<SettingEntry> = listOf(
+    private val entries: List<SettingEntry> = listOf(
         // Appearance
+        appearanceChristmas,
         appearanceTheme,
         appearancePureBlack,
         appearanceAccentColor,
@@ -1070,10 +1079,14 @@ object SettingsCatalog {
         aboutVersion,
         aboutGithubRepo,
         aboutRunSetupAgain,
-    ).filter { entry ->
-        (BuildConfig.NSFW_LINK_ENABLED || entry != homeNsfwLink) &&
-            (BuildConfig.FMHYX_ENABLED || entry.page != SettingsPage.FMHYX_ACCOUNT)
-    }
+    )
+
+    val all: List<SettingEntry>
+        get() = entries.filter { entry ->
+            (BuildConfig.NSFW_LINK_ENABLED || entry != homeNsfwLink) &&
+                (BuildConfig.FMHYX_ENABLED || entry.page != SettingsPage.FMHYX_ACCOUNT) &&
+                (entry != appearanceChristmas || ChristmasSeason.inSeason(ChristmasSeason.today()))
+        }
 
     fun byId(id: String): SettingEntry? = all.firstOrNull { it.id == id }
 }

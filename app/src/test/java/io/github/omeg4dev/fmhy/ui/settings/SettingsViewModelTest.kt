@@ -6,6 +6,7 @@ import io.github.omeg4dev.fmhy.data.Appearance
 import io.github.omeg4dev.fmhy.data.BlockingPrefs
 import io.github.omeg4dev.fmhy.data.BrowserPrefs
 import io.github.omeg4dev.fmhy.data.CheckPrefs
+import io.github.omeg4dev.fmhy.data.ChristmasPrefs
 import io.github.omeg4dev.fmhy.data.ColorSource
 import io.github.omeg4dev.fmhy.data.DataPrefs
 import io.github.omeg4dev.fmhy.data.DataUsagePrefs
@@ -191,6 +192,27 @@ class SettingsViewModelTest {
         private val _onboarding = MutableStateFlow(0)
         override val onboardingVersion: Flow<Int> = _onboarding.asStateFlow()
         override suspend fun setOnboardingVersion(v: Int) { _onboarding.value = v }
+
+        private val _christmas = MutableStateFlow(ChristmasPrefs())
+        override val christmasPrefs: Flow<ChristmasPrefs> = _christmas.asStateFlow()
+        var enableChristmasCalls = 0
+        var disableChristmasCalls = 0
+        var applyChristmasPaletteCalls = 0
+        var applyChristmasIconCalls = 0
+        override suspend fun enableChristmas() {
+            enableChristmasCalls++
+            _christmas.value = _christmas.value.copy(mode = true)
+        }
+        override suspend fun disableChristmas() {
+            disableChristmasCalls++
+            _christmas.value = _christmas.value.copy(mode = false)
+        }
+        override suspend fun applyChristmasPalette() {
+            applyChristmasPaletteCalls++
+        }
+        override suspend fun applyChristmasIcon() {
+            applyChristmasIconCalls++
+        }
     }
 
     @Test
@@ -630,5 +652,36 @@ class SettingsViewModelTest {
         assertEquals(1, restoreCalls)
         assertEquals(kotlinx.serialization.json.JsonPrimitive(true), lastRestored?.get("pure_black"))
         assertEquals(false, container.userStore.sitePrefs("local.test")?.adblock)
+    }
+
+    @Test
+    fun testChristmasActionsDelegateToRepositoryAndUpdateState() = runTest {
+        val store = FakeDatasetStore()
+        val settings = FakeSettingsRepository()
+        val container = FakeContainer(store, settings)
+        val viewModel = SettingsViewModel(store, settings, container)
+
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.christmasPrefs.collect()
+        }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.christmasPrefs.value.mode)
+
+        viewModel.enableChristmas()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, settings.enableChristmasCalls)
+        assertTrue(viewModel.christmasPrefs.value.mode)
+
+        viewModel.disableChristmas()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, settings.disableChristmasCalls)
+        assertFalse(viewModel.christmasPrefs.value.mode)
+
+        viewModel.applyChristmasPalette()
+        viewModel.applyChristmasIcon()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, settings.applyChristmasPaletteCalls)
+        assertEquals(1, settings.applyChristmasIconCalls)
     }
 }
