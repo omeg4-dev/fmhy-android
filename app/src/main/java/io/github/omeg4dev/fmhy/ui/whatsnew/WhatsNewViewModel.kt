@@ -15,6 +15,7 @@ import io.github.omeg4dev.fmhy.di.AppContainer
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
@@ -35,6 +36,7 @@ data class WhatsNewUiState(
     val types: Set<ChangeKind> = WhatsNewGrouping.DEFAULT_TYPES,
     val scope: WhatsNewScope = WhatsNewScope.All,
     val counts: Map<ChangeKind, Int> = emptyMap(),
+    val previews: Map<ChangeKind, List<ChangeCard>> = emptyMap(),
     val totalCards: Int = 0,
     val dayGroups: ImmutableList<DayGroup> = persistentListOf(),
     val availableSections: ImmutableList<Section> = persistentListOf(),
@@ -58,6 +60,7 @@ class WhatsNewViewModel(
     companion object {
         /** `WhatsNewNavKey.type` for the feed with every kind (incl. edits). */
         const val TYPE_ALL = "ALL"
+        private val PREVIEW_KINDS = setOf(ChangeKind.ADDED, ChangeKind.STARRED, ChangeKind.REMOVED)
     }
 
     private val store: DatasetStore = container.datasetStore
@@ -254,6 +257,11 @@ class WhatsNewViewModel(
 
         // 2. Counts per kind computed AFTER scope + text filter, BEFORE type filter
         val counts = WhatsNewGrouping.countsPerKind(afterTextCards)
+        val previews = WhatsNewGrouping.previewsPerKind(
+            cards = afterTextCards,
+            kinds = PREVIEW_KINDS,
+            perKind = 2,
+        ).mapValues { (_, list) -> list.toImmutableList() }.toImmutableMap()
         val totalCards = afterTextCards.size
 
         // 3. Filter by types
@@ -269,6 +277,7 @@ class WhatsNewViewModel(
             types = filter.types,
             scope = filter.scope,
             counts = counts,
+            previews = previews,
             totalCards = totalCards,
             dayGroups = dayGroups,
             availableSections = availableSections,

@@ -7,8 +7,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -73,6 +78,12 @@ fun extractSubsectionTarget(
     )
 }
 
+internal fun cardSubsectionTitle(
+    card: ChangeCard,
+    sectionTitles: Map<String, String>,
+): String = extractSubsectionTarget(card, sectionTitles)?.subTitle
+    ?: sectionTitles[card.sectionId].orEmpty()
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ChangeCardRow(
@@ -89,33 +100,27 @@ internal fun ChangeCardRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            ),
         verticalAlignment = Alignment.Top,
     ) {
-        // Leading badge icon (40 dp rounded square)
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(primaryLook.containerColor),
-            contentAlignment = Alignment.Center,
+                .width(4.dp)
+                .fillMaxHeight()
+                .background(primaryLook.contentColor)
+                .semantics { contentDescription = primaryLook.label },
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 14.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         ) {
-            Icon(
-                imageVector = primaryLook.icon,
-                contentDescription = primaryLook.label,
-                tint = primaryLook.contentColor,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-
-        Spacer(Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            // Line 1: Name + ⭐ + other kinds badges
+            // Line 1: Name + ⭐ + primary kind & other kinds badges
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -135,17 +140,22 @@ internal fun ChangeCardRow(
                     modifier = Modifier.weight(1f, fill = false),
                 )
 
-                val otherKinds = card.kinds.filter { it != card.primaryKind }
-                otherKinds.forEach { otherKind ->
-                    val otherLook = otherKind.style()
+                val orderedKinds = remember(card.primaryKind, card.kinds) {
+                    buildList {
+                        add(card.primaryKind)
+                        card.kinds.filterTo(this) { it != card.primaryKind }
+                    }
+                }
+                orderedKinds.forEach { kind ->
+                    val kindLook = kind.style()
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = otherLook.containerColor,
+                        color = kindLook.containerColor,
                     ) {
                         Text(
-                            text = otherLook.label,
+                            text = kindLook.label,
                             style = MaterialTheme.typography.labelSmall,
-                            color = otherLook.contentColor,
+                            color = kindLook.contentColor,
                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
                         )
                     }
@@ -417,6 +427,67 @@ private fun EditedWordDiffView(
                     modifier = Modifier.size(18.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun EditFoldRow(
+    count: Int,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val look = ChangeKind.EDITED.style()
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = look.containerColor,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(look.contentColor.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = look.icon,
+                    contentDescription = null,
+                    tint = look.contentColor,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "$count small edits",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (subtitle.isNotBlank()) "$subtitle · tap to expand" else "Tap to expand",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.ExpandMore,
+                contentDescription = "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

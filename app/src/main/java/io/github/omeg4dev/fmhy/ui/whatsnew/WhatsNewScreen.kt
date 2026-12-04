@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.HistoryToggleOff
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +33,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -43,13 +44,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.omeg4dev.fmhy.FollowingNavKey
 import io.github.omeg4dev.fmhy.SectionNavKey
@@ -138,6 +142,20 @@ fun WhatsNewScreen(
     var selectedRemovedCard by remember { mutableStateOf<ChangeCard?>(null) }
     var selectedDetailEntry by remember { mutableStateOf<Entry?>(null) }
     var detailHistory by remember { mutableStateOf<List<ChangeItem>?>(null) }
+    var expandedFolds by rememberSaveable(
+        stateSaver = listSaver(
+            save = { it.toList() },
+            restore = { it.toSet() },
+        ),
+    ) { mutableStateOf(emptySet<String>()) }
+
+    fun openCard(card: ChangeCard) {
+        if (card.primaryKind == ChangeKind.REMOVED || card.entry == null) {
+            selectedRemovedCard = card
+        } else {
+            selectedDetailEntry = card.entry
+        }
+    }
 
     val sectionTitles = remember(state.availableSections) {
         state.availableSections.associate { it.id to it.displayTitle }
@@ -154,19 +172,33 @@ fun WhatsNewScreen(
         topBar = {
             TopAppBar(
                 title = {
+                    val topBarTitle = if (!showFeed) {
+                        "What's new"
+                    } else when {
+                        state.types.isEmpty() || state.types == ChangeKind.entries.toSet() -> "All changes"
+                        state.types.size == 1 -> state.types.first().label()
+                        else -> "What's new"
+                    }
+                    val nowSec = System.currentTimeMillis() / 1000
+                    val periodSubtitle = if (state.period == WhatsNewPeriod.SINCE_LAST_VISIT) {
+                        sinceLastVisitLabel(state.cutoffTs, nowSec).lowercase()
+                    } else {
+                        state.period.label.lowercase()
+                    }
+                    val note = historyNote(state.period, state.historyStartTs, nowSec)
+                    val topBarSubtitle = if (!showFeed) {
+                        "From fmhy/edit · $periodSubtitle" + (note?.let { " · $it" } ?: "")
+                    } else {
+                        val feedPeriod = periodSubtitle.replaceFirstChar { it.uppercaseChar() }
+                        "$feedPeriod · ${state.totalCards}" + (note?.let { " · $it" } ?: "")
+                    }
                     Column {
                         Text(
-                            text = "What's new",
+                            text = topBarTitle,
                             style = MaterialTheme.typography.titleLarge,
                         )
-                        val periodSubtitle = if (state.period == WhatsNewPeriod.SINCE_LAST_VISIT) {
-                            sinceLastVisitLabel(state.cutoffTs, System.currentTimeMillis() / 1000).lowercase()
-                        } else {
-                            state.period.label.lowercase()
-                        }
-                        val note = historyNote(state.period, state.historyStartTs, System.currentTimeMillis() / 1000)
                         Text(
-                            text = "From fmhy/edit · $periodSubtitle" + (note?.let { " · $it" } ?: ""),
+                            text = topBarSubtitle,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -261,13 +293,19 @@ fun WhatsNewScreen(
                         viewModel.setScope(it)
                         inFeed = true
                     },
+                    onOpenCard = ::openCard,
                 )
             } else
             Column(modifier = Modifier.fillMaxSize()) {
-                // Summary line
-                SummaryLine(
+                KindFilterChips(
                     counts = state.counts,
+                    total = state.totalCards,
                     selectedTypes = state.types,
+                    onSelectAll = {
+                        haptics.tick()
+                        viewModel.setTypes(emptySet())
+                        viewModel.commitFilters()
+                    },
                     onSelectKind = { kind ->
                         haptics.tick()
                         if (state.types == setOf(kind)) {
@@ -298,7 +336,7 @@ fun WhatsNewScreen(
                             ) {
                                 if (state.period == WhatsNewPeriod.SINCE_LAST_VISIT) {
                                     EmptyState(
-                                        icon = Icons.Outlined.HistoryToggleOff,
+                                        icon = Icons.Rounded.CheckCircle,
                                         title = "Nothing new since your last visit",
                                         body = "You are up to date.",
                                         actionLabel = "Show this week",
@@ -328,59 +366,116 @@ fun WhatsNewScreen(
                             }
                         }
                         else -> {
+                            val foldedDayGroups = remember(state.dayGroups) {
+                                state.dayGroups.map { dayGroup ->
+                                    dayGroup to WhatsNewGrouping.foldEdits(dayGroup.cards)
+                                }
+                            }
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(bottom = LocalBottomBarPadding.current + 16.dp),
                             ) {
-                                state.dayGroups.forEach { dayGroup ->
+                                foldedDayGroups.forEach { (dayGroup, feedItems) ->
                                     stickyHeader(key = "day_${dayGroup.dayHeader}") {
                                         Surface(
                                             color = MaterialTheme.colorScheme.surface,
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             Text(
-                                                text = dayGroup.dayHeader,
-                                                style = MaterialTheme.typography.titleSmall,
+                                                text = dayGroup.dayHeader.uppercase(),
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = 0.8.sp,
+                                                ),
                                                 color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                             )
                                         }
                                     }
 
-                                    itemsIndexed(dayGroup.cards, key = { _, card -> card.key }) { index, card ->
+                                    feedItems.forEachIndexed { index, feedItem ->
                                         val staggerModifier = if (index < 8) Modifier.enterStagger(index) else Modifier
-                                        val target = remember(card, sectionTitles) {
-                                            extractSubsectionTarget(card, sectionTitles)
-                                        }
-                                        ChangeCardRow(
-                                            card = card,
-                                            sectionTitles = sectionTitles,
-                                            onClick = {
-                                                if (card.primaryKind == ChangeKind.REMOVED || card.entry == null) {
-                                                    selectedRemovedCard = card
+                                        when (feedItem) {
+                                            is FeedItem.Single -> {
+                                                val card = feedItem.card
+                                                item(key = card.key) {
+                                                    FeedCardRow(
+                                                        card = card,
+                                                        sectionTitles = sectionTitles,
+                                                        onOpenCard = ::openCard,
+                                                        onLongClickUrl = {
+                                                            haptics.longPress()
+                                                            linkOpener.openUrl(card.url)
+                                                        },
+                                                        onLongClickSection = { target ->
+                                                            haptics.longPress()
+                                                            actionsMenuTarget = target
+                                                        },
+                                                        modifier = Modifier
+                                                            .animateItem()
+                                                            .then(staggerModifier),
+                                                    )
+                                                }
+                                            }
+                                            is FeedItem.EditFold -> {
+                                                val foldKey = "${dayGroup.dayHeader}_${feedItem.key}"
+                                                if (foldKey in expandedFolds) {
+                                                    feedItem.cards.forEach { card ->
+                                                        item(key = card.key) {
+                                                            FeedCardRow(
+                                                                card = card,
+                                                                sectionTitles = sectionTitles,
+                                                                onOpenCard = ::openCard,
+                                                                onLongClickUrl = {
+                                                                    haptics.longPress()
+                                                                    linkOpener.openUrl(card.url)
+                                                                },
+                                                                onLongClickSection = { target ->
+                                                                    haptics.longPress()
+                                                                    actionsMenuTarget = target
+                                                                },
+                                                                modifier = Modifier
+                                                                    .animateItem()
+                                                                    .then(staggerModifier),
+                                                            )
+                                                        }
+                                                    }
+                                                    item(key = "${foldKey}_less") {
+                                                        Column(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .animateItem(),
+                                                        ) {
+                                                            TextButton(
+                                                                onClick = { expandedFolds = expandedFolds - foldKey },
+                                                                modifier = Modifier.padding(horizontal = 8.dp),
+                                                            ) {
+                                                                Text("Show less")
+                                                            }
+                                                            HorizontalDivider(
+                                                                modifier = Modifier.padding(start = 16.dp),
+                                                                thickness = 0.5.dp,
+                                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                                            )
+                                                        }
+                                                    }
                                                 } else {
-                                                    selectedDetailEntry = card.entry
+                                                    item(key = foldKey) {
+                                                        val subtitle = remember(feedItem.cards, sectionTitles) {
+                                                            cardSubsectionTitle(feedItem.cards.first(), sectionTitles)
+                                                        }
+                                                        EditFoldRow(
+                                                            count = feedItem.cards.size,
+                                                            subtitle = subtitle,
+                                                            onClick = { expandedFolds = expandedFolds + foldKey },
+                                                            modifier = Modifier
+                                                                .animateItem()
+                                                                .then(staggerModifier),
+                                                        )
+                                                    }
                                                 }
-                                            },
-                                            onLongClick = {
-                                                haptics.longPress()
-                                                linkOpener.openUrl(card.url)
-                                            },
-                                            onLongClickSection = if (target != null) {
-                                                {
-                                                    haptics.longPress()
-                                                    actionsMenuTarget = target
-                                                }
-                                            } else null,
-                                            modifier = Modifier
-                                                .animateItem()
-                                                .then(staggerModifier),
-                                        )
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(start = 16.dp),
-                                            thickness = 0.5.dp,
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                        )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -601,6 +696,34 @@ fun WhatsNewScreen(
         FollowNotifyPrompt(
             settingsRepository = container.settingsRepository,
             onDismiss = { promptState.showPrompt = false },
+        )
+    }
+}
+
+@Composable
+private fun FeedCardRow(
+    card: ChangeCard,
+    sectionTitles: Map<String, String>,
+    onOpenCard: (ChangeCard) -> Unit,
+    onLongClickUrl: () -> Unit,
+    onLongClickSection: (WhatsNewSubsectionTarget) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val target = remember(card, sectionTitles) {
+        extractSubsectionTarget(card, sectionTitles)
+    }
+    Column(modifier = modifier.fillMaxWidth()) {
+        ChangeCardRow(
+            card = card,
+            sectionTitles = sectionTitles,
+            onClick = { onOpenCard(card) },
+            onLongClick = onLongClickUrl,
+            onLongClickSection = target?.let { t -> { onLongClickSection(t) } },
+        )
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 16.dp),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
         )
     }
 }

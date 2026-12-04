@@ -85,6 +85,21 @@ sealed interface WhatsNewScope {
     data class Sections(val sections: Set<String>) : WhatsNewScope
 }
 
+sealed interface FeedItem {
+    val key: String
+
+    data class Single(val card: ChangeCard) : FeedItem {
+        override val key: String get() = card.key
+    }
+
+    data class EditFold(
+        override val key: String,
+        val sectionId: String,
+        val headingId: String?,
+        val cards: List<ChangeCard>,
+    ) : FeedItem
+}
+
 object WhatsNewGrouping {
 
     /** Small text edits outnumber everything else, so the feed starts without them (one tap in the type menu). */
@@ -281,6 +296,83 @@ object WhatsNewGrouping {
         return ChangeKind.entries.associateWith { kind ->
             cards.count { kind in it.kinds }
         }
+    }
+
+    private val MIX_ORDER: List<ChangeKind> = listOf(
+        ChangeKind.ADDED,
+        ChangeKind.REMOVED,
+        ChangeKind.STARRED,
+        ChangeKind.UNSTARRED,
+        ChangeKind.URL_CHANGED,
+        ChangeKind.RENAMED,
+        ChangeKind.MOVED,
+        ChangeKind.EDITED,
+    )
+
+    /**
+     * Up to [perKind] newest cards per primary kind, keeping only [kinds].
+     */
+    fun previewsPerKind(
+        cards: List<ChangeCard>,
+        kinds: Set<ChangeKind>,
+        perKind: Int = 2,
+    ): Map<ChangeKind, List<ChangeCard>> {
+        if (perKind <= 0 || kinds.isEmpty()) return emptyMap()
+        return cards
+            .asSequence()
+            .filter { it.primaryKind in kinds }
+            .groupBy { it.primaryKind }
+            .mapValues { (_, group) -> group.sortedByDescending { it.ts }.take(perKind) }
+            .filterValues { it.isNotEmpty() }
+    }
+
+    /**
+     * Folds runs of >= [minRun] EDITED cards sharing `(sectionId, entry?.headingId)` into a single [FeedItem.EditFold]
+     * at the position of the group's first card.
+     */
+    fun foldEdits(cards: List<ChangeCard>, minRun: Int = 3): List<FeedItem> {
+        if (cards.isEmpty()) return emptyList()
+        val editGroups = cards
+            .filter { it.primaryKind == ChangeKind.EDITED }
+            .groupBy { it.sectionId to it.entry?.headingId }
+        val emitted = HashSet<Pair<String, String?>>()
+        val result = ArrayList<FeedItem>(cards.size)
+        for (card in cards) {
+            if (card.primaryKind != ChangeKind.EDITED) {
+                result.add(FeedItem.Single(card))
+                continue
+            }
+            val groupKey = card.sectionId to card.entry?.headingId
+            val group = editGroups[groupKey].orEmpty()
+            if (group.size < minRun) {
+                result.add(FeedItem.Single(card))
+            } else if (emitted.add(groupKey)) {
+                val (sectionId, headingId) = groupKey
+                result.add(
+                    FeedItem.EditFold(
+                        key = "fold_${sectionId}_${headingId ?: ""}_${group.first().key}",
+                        sectionId = sectionId,
+                        headingId = headingId,
+                        cards = group,
+                    )
+                )
+            }
+        }
+        return result
+    }
+
+    /**
+     * Proportions of each kind in fixed display order, omitting zero/negative counts.
+     */
+    fun mixSegments(counts: Map<ChangeKind, Int>): List<Pair<ChangeKind, Float>> {
+        val active = MIX_ORDER.mapNotNull { kind ->
+            val count = counts[kind] ?: 0
+            if (count > 0) kind to count else null
+        }
+        val total = active.sumOf { it.second }
+        if (total == 0) return emptyList()
+        val totalFloat = total.toFloat()
+        return active.map { (kind, count) -> kind to (count / totalFloat) }
     }
 
     /**
