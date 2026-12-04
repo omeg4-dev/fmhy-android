@@ -104,7 +104,11 @@ class BrowserJsBridgeTest {
             coroutineScope = CoroutineScope(Dispatchers.Unconfined),
         )
         val hooks = object : BrowserHooks {
-            override val siteStatusIcon: @androidx.compose.runtime.Composable (TabState) -> Unit = {}
+            override val siteBadge: @androidx.compose.runtime.Composable (
+                TabState,
+                () -> Unit,
+                @androidx.compose.runtime.Composable (SiteStatusDot?) -> Unit,
+            ) -> Unit = { _, _, badge -> badge(null) }
             override fun handleCreateWindow(context: Context, tab: TabState, isUserGesture: Boolean, resultMsg: Message?, openNewTab: (url: String) -> Unit) = false
             override fun onDownloadStart(context: Context, record: TabRecord, url: String, userAgent: String, contentDisposition: String, mimeType: String, contentLength: Long) {}
             override fun shouldOverrideNavigation(context: Context, tab: TabState, request: WebResourceRequest, onAskOpenExternal: (Intent, String) -> Unit) = false

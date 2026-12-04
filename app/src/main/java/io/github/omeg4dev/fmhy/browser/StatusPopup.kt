@@ -1,12 +1,21 @@
 package io.github.omeg4dev.fmhy.browser
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -29,6 +38,7 @@ import androidx.compose.material.icons.filled.GppMaybe
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +60,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
@@ -93,6 +104,7 @@ internal fun StatusPopup(
     onDismiss: () -> Unit,
     onShowInSection: (Entry) -> Unit,
     onEntryDetails: (Entry) -> Unit,
+    onConnectionClick: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val marginPx = with(density) { 16.dp.roundToPx() }
@@ -244,25 +256,20 @@ internal fun StatusPopup(
                             else -> {}
                         }
 
-                        // Places (matches)
-                        state.verdict.matches.forEachIndexed { index, entry ->
-                            if (index > 0) {
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                )
-                            }
-
+                        // Places: the most relevant one (matches come sorted by star tier, then wiki order; it is
+                        // also the place the bar text names) gets the full card, the rest fold into compact rows.
+                        val places = state.verdict.matches
+                        places.firstOrNull()?.let { main ->
                             Column(verticalArrangement = spacedBy(2.dp)) {
                                 Text(
-                                    text = entry.name,
+                                    text = main.name,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = Bold,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = placePath(entry, sectionTitle.takeIf { index == 0 }),
+                                    text = placePath(main, sectionTitle),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -275,7 +282,7 @@ internal fun StatusPopup(
                                 horizontalArrangement = spacedBy(8.dp),
                                 verticalArrangement = spacedBy(8.dp),
                             ) {
-                                Button(onClick = { onShowInSection(entry) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                                Button(onClick = { onShowInSection(main) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.Segment,
                                         contentDescription = null,
@@ -284,7 +291,7 @@ internal fun StatusPopup(
                                     Spacer(Modifier.width(8.dp))
                                     Text("Show in section")
                                 }
-                                FilledTonalButton(onClick = { onEntryDetails(entry) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                                FilledTonalButton(onClick = { onEntryDetails(main) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
                                     Icon(
                                         imageVector = Icons.Outlined.Info,
                                         contentDescription = null,
@@ -293,6 +300,49 @@ internal fun StatusPopup(
                                     Spacer(Modifier.width(8.dp))
                                     Text("Entry details")
                                 }
+                            }
+
+                            val others = places.drop(1)
+                            if (others.isNotEmpty()) {
+                                OtherPlaces(
+                                    main = main,
+                                    others = others,
+                                    onShowInSection = onShowInSection,
+                                    onEntryDetails = onEntryDetails,
+                                )
+                            }
+                        }
+
+                        if (onConnectionClick != null) {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .clickable(role = Role.Button) {
+                                        onDismiss()
+                                        onConnectionClick()
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalAlignment = CenterVertically,
+                                horizontalArrangement = spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Security,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "Connection & site check",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     }
@@ -316,6 +366,102 @@ internal fun StatusPopup(
                                 close()
                             }
                             drawPath(path, surfaceColor)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Also in 1 more place" / "Also in 3 more places". */
+internal fun otherPlacesLabel(count: Int): String =
+    if (count == 1) "Also in 1 more place" else "Also in $count more places"
+
+/**
+ * The places after the main one: a header row that expands to one compact 48 dp row per place
+ * (tap = show in section, info = entry details), so an entry listed in many places stays short.
+ */
+@Composable
+private fun OtherPlaces(
+    main: Entry,
+    others: List<Entry>,
+    onShowInSection: (Entry) -> Unit,
+    onEntryDetails: (Entry) -> Unit,
+) {
+    var expanded by remember(main.id, others.size) { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(if (expanded) 180f else 0f, Motion.standard(), label = "placesChevron")
+    Column {
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide places" else "Show places") { expanded = !expanded }
+                .padding(horizontal = 4.dp),
+            verticalAlignment = CenterVertically,
+        ) {
+            Text(
+                text = otherPlacesLabel(others.size),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+            exit = fadeOut(Motion.exit()) + shrinkVertically(Motion.exit()),
+        ) {
+            Column {
+                others.forEach { entry ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable(role = Role.Button, onClickLabel = "Show in section") { onShowInSection(entry) }
+                            .padding(start = 4.dp),
+                        verticalAlignment = CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = placePath(entry),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            // The name only when it differs from the main place (usually it is the same site).
+                            if (!entry.name.equals(main.name, ignoreCase = true)) {
+                                Text(
+                                    text = entry.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        IconButton(onClick = { onEntryDetails(entry) }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = "Entry details",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                 }

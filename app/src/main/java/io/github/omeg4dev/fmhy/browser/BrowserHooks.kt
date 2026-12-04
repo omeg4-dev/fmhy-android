@@ -7,23 +7,12 @@ import android.os.Message
 import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,17 +23,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import io.github.omeg4dev.fmhy.FmhyApp
-import io.github.omeg4dev.fmhy.browser.download.CheckChipTone
 import io.github.omeg4dev.fmhy.browser.download.DownloadOffer
 import io.github.omeg4dev.fmhy.browser.download.VtSiteChecks
-import io.github.omeg4dev.fmhy.browser.download.chipColors
-import io.github.omeg4dev.fmhy.ui.common.Motion
 import io.github.omeg4dev.fmhy.ui.common.PasteAction
 import io.github.omeg4dev.fmhy.ui.common.PasteDecodeUi
 import io.github.omeg4dev.fmhy.ui.common.linkText
@@ -106,8 +91,12 @@ interface BrowserHooks {
         contentLength: Long
     )
 
-    /** Small FMHY status icon (with its tap popover) for the address pill; draws nothing without a state. */
-    val siteStatusIcon: @Composable (TabState) -> Unit
+    /** Unified site badge host (owns FMHY status popup, VT mark lookup, and click handling) for the address pill. */
+    val siteBadge: @Composable (
+        tab: TabState,
+        onConnectionClick: () -> Unit,
+        badge: @Composable (statusDot: SiteStatusDot?) -> Unit,
+    ) -> Unit
 
     fun shouldOverrideNavigation(
         context: Context,
@@ -244,118 +233,118 @@ class DefaultBrowserHooks(
     }
 
 
-    override val siteStatusIcon: @Composable (TabState) -> Unit = { tab ->
+    override val siteBadge: @Composable (
+        tab: TabState,
+        onConnectionClick: () -> Unit,
+        badge: @Composable (statusDot: SiteStatusDot?) -> Unit,
+    ) -> Unit = { tab, onConnectionClick, badge ->
+        val context = LocalContext.current
+        val container = (context.applicationContext as FmhyApp).container
+        val pasteDecoder = rememberPasteDecoder(container)
+        var showPopover by remember { mutableStateOf(false) }
+        var detailEntry by remember { mutableStateOf<Entry?>(null) }
+
         val state = tab.siteBarState
-        AnimatedVisibility(
-            visible = state != null,
-            enter = fadeIn(Motion.enter()) + expandHorizontally(Motion.enter()),
-            exit = fadeOut(Motion.exit()) + shrinkHorizontally(Motion.exit()),
-        ) {
-            // Keep the last state while the exit animation runs.
-            val shown = remember { mutableStateOf(state) }
-            if (state != null) shown.value = state
-            val st = shown.value
-            if (st != null) {
-                val context = LocalContext.current
-                val container = (context.applicationContext as FmhyApp).container
-                val pasteDecoder = rememberPasteDecoder(container)
-                var showPopover by remember { mutableStateOf(false) }
-                var detailEntry by remember { mutableStateOf<Entry?>(null) }
-                val state = st
+        val isBlockedOrInterstitial = tab.interstitialState != null || tab.showsBlockPage
+        val isHttp = tab.url.startsWith("http://", ignoreCase = true) && !isBlockedOrInterstitial
 
-                val host = remember(tab.url) { hostOf(tab.url) }
-                val marks by container.vtChecks.checked.collectAsState()
-                LaunchedEffect(Unit) { container.vtChecks.load() }
-                val mark = host?.let { marks[VtSiteChecks.normalizeHost(it)] }?.takeIf { container.vtChecks.markFor(host) != null }
+        LaunchedEffect(tab.id, state == null) {
+            if (state == null) showPopover = false
+        }
 
-                PasteDecodeUi(pasteDecoder)
+        val host = remember(tab.url) { hostOf(tab.url) }
+        val marks by container.vtChecks.checked.collectAsState()
+        LaunchedEffect(Unit) { container.vtChecks.load() }
+        val vtChecked = !isBlockedOrInterstitial &&
+            host != null &&
+            marks[VtSiteChecks.normalizeHost(host)] != null &&
+            container.vtChecks.markFor(host) != null
 
-                Box(contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .clickable(onClickLabel = "FMHY status", role = Role.Button) { showPopover = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Crossfade(targetState = state.kind, animationSpec = Motion.standard(), label = "statusIcon") { kind ->
-                            val spec = statusIconSpec(kind)
-                            Icon(
-                                imageVector = statusGlyphVector(spec.glyph),
-                                contentDescription = statusTitle(kind),
-                                modifier = Modifier.size(18.dp),
-                                tint = statusToneColor(spec.tone),
-                            )
-                        }
-                    }
-                    if (mark != null && state.kind != SiteBarKind.FMHY_SITE && state.kind != SiteBarKind.UNSAFE) {
-                        val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-                        val (_, okContent) = chipColors(CheckChipTone.OK, isDark, MaterialTheme.colorScheme)
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .offset(x = (-2).dp, y = (-2).dp)
-                                .size(10.dp)
-                                .border(width = 1.5.dp, color = MaterialTheme.colorScheme.surface, shape = CircleShape)
-                                .background(color = okContent, shape = CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = "Checked with VirusTotal",
-                                tint = Color.White,
-                                modifier = Modifier.size(7.dp),
-                            )
-                        }
-                    }
-                    if (showPopover) {
-                        val preferAbove = tabManager?.currentBrowserPrefs?.toolbarPosition ==
-                            io.github.omeg4dev.fmhy.data.ToolbarPosition.BOTTOM
-                        StatusPopup(
-                            state = state,
-                            sectionTitle = null,
-                            preferAbove = preferAbove,
-                            onDismiss = { showPopover = false },
-                            onShowInSection = { entry ->
-                                showPopover = false
-                                showEntryInApp(context, entry)
-                            },
-                            onEntryDetails = { entry ->
-                                showPopover = false
-                                detailEntry = entry
-                            },
-                        )
-                    }
-                }
+        val statusDot = if (isBlockedOrInterstitial) {
+            null
+        } else {
+            siteStatusDot(
+                kind = state?.kind,
+                insecureHttp = isHttp,
+                vtChecked = vtChecked,
+            )
+        }
 
-                detailEntry?.let { e ->
-                    EntryDetailBottomSheet(
-                        entry = e,
-                        onShowInSection = { showEntryInApp(context, e) },
-                        onDismiss = { detailEntry = null },
-                        onOpenUrl = { newUrl ->
-                            detailEntry = null
-                            tabManager?.loadUrl(tab.id, newUrl)
-                        },
-                        onCopyLink = { urlToCopy ->
-                            pasteDecoder.linkText(urlToCopy, PasteAction.COPY) { text ->
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Link", text))
-                            }
-                        },
-                        onShareLink = { urlToShare ->
-                            pasteDecoder.linkText(urlToShare, PasteAction.SHARE) { text ->
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, text)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "Share link"))
+        PasteDecodeUi(pasteDecoder)
+
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    // No clip: inside the 44 dp pill this box is 44 dp tall and a circle clip would cut the
+                    // status dot; an unbounded ripple keeps the round touch feedback.
+                    .clickable(
+                        interactionSource = null,
+                        indication = ripple(bounded = false, radius = 20.dp),
+                        role = Role.Button,
+                        onClick = {
+                            if (state != null) {
+                                showPopover = true
+                            } else {
+                                onConnectionClick()
                             }
                         },
                     )
-                }
+                    .semantics {
+                        val base = state?.let { statusTitle(it.kind) } ?: "Site menu"
+                        contentDescription = if (isHttp) "$base, Not secure" else base
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                badge(statusDot)
+            }
 
+            if (showPopover && state != null) {
+                val preferAbove = tabManager?.currentBrowserPrefs?.toolbarPosition ==
+                    io.github.omeg4dev.fmhy.data.ToolbarPosition.BOTTOM
+                StatusPopup(
+                    state = state,
+                    sectionTitle = null,
+                    preferAbove = preferAbove,
+                    onDismiss = { showPopover = false },
+                    onShowInSection = { entry ->
+                        showPopover = false
+                        showEntryInApp(context, entry)
+                    },
+                    onEntryDetails = { entry ->
+                        showPopover = false
+                        detailEntry = entry
+                    },
+                    onConnectionClick = onConnectionClick,
+                )
+            }
         }
-    }
+
+        detailEntry?.let { e ->
+            EntryDetailBottomSheet(
+                entry = e,
+                onShowInSection = { showEntryInApp(context, e) },
+                onDismiss = { detailEntry = null },
+                onOpenUrl = { newUrl ->
+                    detailEntry = null
+                    tabManager?.loadUrl(tab.id, newUrl)
+                },
+                onCopyLink = { urlToCopy ->
+                    pasteDecoder.linkText(urlToCopy, PasteAction.COPY) { text ->
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Link", text))
+                    }
+                },
+                onShareLink = { urlToShare ->
+                    pasteDecoder.linkText(urlToShare, PasteAction.SHARE) { text ->
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share link"))
+                    }
+                },
+            )
+        }
     }
 }

@@ -169,7 +169,7 @@ internal fun BrowserScreenScope.BrowserScreenBars(boxScope: BoxScope) {
                                 onSelectTab = { tabId ->
                                     tabManager.selectTab(tabId)
                                 },
-                                statusIcon = { currentTab?.let { browserHooks.siteStatusIcon(it) } },
+                                siteBadge = browserHooks.siteBadge,
                                 onCopyLink = {
                                     currentTab?.url?.let { url ->
                                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -15,11 +16,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -29,6 +33,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,8 +50,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.BugReport
@@ -54,24 +59,30 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RemoveModerator
 import androidx.compose.material.icons.filled.Screenshot
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.VideoFile
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PriorityHigh
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
+import androidx.compose.material.icons.outlined.RemoveModerator
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.VideoFile
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -97,11 +108,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -111,26 +117,89 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import io.github.omeg4dev.fmhy.browser.download.ActiveSummary
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.omeg4dev.fmhy.R
+import io.github.omeg4dev.fmhy.browser.download.ActiveSummary
+import io.github.omeg4dev.fmhy.browser.download.CheckChipTone
+import io.github.omeg4dev.fmhy.browser.download.chipColors
 import io.github.omeg4dev.fmhy.data.BookmarksRepository
 import io.github.omeg4dev.fmhy.data.ToolbarPosition
 import io.github.omeg4dev.fmhy.ui.common.Motion
 import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
-import io.github.omeg4dev.fmhy.ui.vpn.ConnectionRing
+import io.github.omeg4dev.fmhy.ui.vpn.ConnectionLevel
 import io.github.omeg4dev.fmhy.ui.vpn.ConnectionSafety
+import io.github.omeg4dev.fmhy.ui.vpn.connectionColor
 import io.github.omeg4dev.fmhy.work.VpnState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+
+private object ToolbarDimens {
+    val barHeight = 64.dp
+    val barPaddingH = 4.dp
+    val barPaddingV = 4.dp
+    val findBarStartPadding = 8.dp
+    val findBarEndPadding = 4.dp
+    val findBarVerticalPadding = 8.dp
+    val touchTarget = 48.dp
+    val logoSize = 28.dp
+    // Half pill behind the logo: starts at the screen edge (bleeds through the row padding) and ends 6 dp
+    // before the address pill.
+    val logoTabWidth = 46.dp
+    val logoTabShape = RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 22.dp, bottomEnd = 22.dp)
+    // The play triangle sits right of its circle's centre; this moves it back to the half pill's centre.
+    val logoTabNudge = (-2).dp
+    val outerGlyph = 24.dp
+    val pillGlyph = 20.dp
+    val pillHeight = 44.dp
+    val pillCorner = 22.dp
+    val pillBadgeStartPadding = 4.dp
+    val pillBlankStartPadding = 12.dp
+    val pillEndPadding = 4.dp
+    val pillTextGap = 8.dp
+    val tabsSpacer = 4.dp
+    val badgeSize = 32.dp
+    val badgeRingSize = 28.dp
+    val badgeRingStroke = 2.dp
+    val badgeDotSize = 13.dp
+    // Inside the ring (inner diameter 24 dp): a 16 dp square favicon fits whole, so nothing is cropped.
+    val badgeFavicon = 16.dp
+    val badgeFaviconCorner = 3.dp
+    val badgeGlyph = 18.dp
+    val badgeDotOutset = 2.dp
+    val badgeDotBorder = 2.dp
+    val badgeDotGlyphSize = 9.dp
+    val smartSlotWidth = 40.dp
+    val downloadRingSize = 18.dp
+    val downloadRingStroke = 2.dp
+    val downloadArrowSize = 12.dp
+    val shieldBadgeMinWidth = 16.dp
+    val shieldBadgeMinHeight = 13.dp
+    val shieldBadgeCorner = 6.5.dp
+    val shieldBadgeOffsetX = 7.dp
+    val shieldBadgeOffsetY = (-6).dp
+    val shieldBadgePaddingH = 3.dp
+    val shieldBadgeTextSize = 9.5.sp
+    val shieldBadgeLineHeight = 10.sp
+    val tabsBoxSize = 20.dp
+    val tabsBoxCorner = 6.dp
+    val tabsBoxStroke = 2.dp
+    val progressHeight = 2.dp
+    val hairlineThickness = 1.dp
+}
 
 @Composable
 fun BrowserToolbar(
@@ -177,8 +246,12 @@ fun BrowserToolbar(
     onDownloadsRingClick: () -> Unit = {},
     showVideoButton: Boolean = false,
     onVideoClick: () -> Unit = {},
-    /** FMHY status icon (drawn at the start of the address pill); empty when the tab has no state. */
-    statusIcon: @Composable () -> Unit = {},
+    /** Unified site badge host (owns FMHY status popup, VT lookup, and click handling). */
+    siteBadge: @Composable (
+        tab: TabState,
+        onConnectionClick: () -> Unit,
+        badge: @Composable (statusDot: SiteStatusDot?) -> Unit,
+    ) -> Unit = { _, _, badge -> badge(null) },
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberHaptics()
@@ -198,6 +271,12 @@ fun BrowserToolbar(
         )
     }
 
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (tab?.isLoading == true) tab.progress.coerceIn(0.05f, 1f) else 0f,
+        animationSpec = Motion.standard(),
+        label = "toolbarProgress",
+    )
+
     // The toolbar is a plain background, not a Surface, and the activity's root Surface is transparent,
     // so untinted icons would resolve LocalContentColor to black. Pin it to the theme.
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -206,9 +285,9 @@ fun BrowserToolbar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        // Inner edge hairline for BOTTOM position (at the top of the toolbar)
+        // Inner edge hairline / loading line for BOTTOM position (at the top of the toolbar)
         if (toolbarPosition == ToolbarPosition.BOTTOM) {
-            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            ToolbarEdgeLine(isLoading = tab?.isLoading == true, progress = animatedProgress)
         }
 
         if (isFindMode) {
@@ -225,44 +304,45 @@ fun BrowserToolbar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp) // 56 dp + 4 dp vertical padding each side
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                    .height(ToolbarDimens.barHeight)
+                    .padding(horizontal = ToolbarDimens.barPaddingH, vertical = ToolbarDimens.barPaddingV),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Back to FMHY: 48 dp touch target (same footprint as old IconButton).
-                // A thin black "tab" bleeds 4 dp left through the row padding to touch the screen edge;
-                // it is 44 dp tall (address-pill height), flat on the start side, fully rounded (22 dp) on the end side.
-                // The 28 dp logo is centred on the black tab (5 dp toward the screen edge from the touch box centre).
-                val tabShape = RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 22.dp, bottomEnd = 22.dp)
+                // Back to FMHY: a black half pill that grows out of the screen edge (flat start, round end,
+                // pill height), with the vector logo on it. The 48 dp box is the touch target; the press
+                // ripple is drawn on the half pill itself so the feedback follows its shape.
+                val logoInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(ToolbarDimens.touchTarget)
                         .clickable(
+                            interactionSource = logoInteraction,
+                            indication = null,
                             onClick = onBackToFmhyClick,
                             role = Role.Button,
                         )
                         .semantics { contentDescription = "Back to FMHY" },
-                    contentAlignment = Alignment.Center,
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    // Black tab: drawn behind the logo; bleeds 4 dp into the row's start padding so its
-                    // flat left edge sits at the physical screen edge.
                     Box(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .offset(x = (-4).dp)
-                            .width(46.dp)
-                            .height(44.dp)
-                            .clip(tabShape)
-                            .background(Color.Black),
-                    )
-                    Image(
-                        painter = painterResource(R.drawable.fmhy_logo),
-                        contentDescription = null, // description is on the outer Box
-                        modifier = Modifier
-                            .offset(x = (-5).dp) // centre of the black tab (-4..42 dp) is 19 dp, the touch box centre is 24 dp
-                            .size(28.dp)
-                            .clip(CircleShape),
-                    )
+                            .offset(x = -ToolbarDimens.barPaddingH)
+                            .width(ToolbarDimens.logoTabWidth)
+                            .height(ToolbarDimens.pillHeight)
+                            .clip(ToolbarDimens.logoTabShape)
+                            .background(Color.Black)
+                            .indication(logoInteraction, ripple(color = Color.White)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_fmhy_logo),
+                            contentDescription = null, // description is on the outer Box
+                            // Shifted so the play triangle (not its invisible black circle) is centred in the half pill.
+                            modifier = Modifier
+                                .offset(x = ToolbarDimens.logoTabNudge)
+                                .size(ToolbarDimens.logoSize),
+                        )
+                    }
                 }
 
                 // Forward: only when there is a page to go forward to; slides/fades so the address pill resizes smoothly.
@@ -271,12 +351,16 @@ fun BrowserToolbar(
                     enter = fadeIn(Motion.standard()) + expandHorizontally(Motion.standard()),
                     exit = fadeOut(Motion.standard()) + shrinkHorizontally(Motion.standard()),
                 ) {
-                    IconButton(onClick = onForwardClick, modifier = Modifier.size(48.dp)) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward")
+                    IconButton(onClick = onForwardClick, modifier = Modifier.size(ToolbarDimens.touchTarget)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = "Forward",
+                            modifier = Modifier.size(ToolbarDimens.outerGlyph),
+                        )
                     }
                 }
 
-                // Address pill (weight 1, swipe tabs, progress line)
+                // Address pill (weight 1, swipe tabs)
                 AddressPill(
                     tab = tab,
                     tabs = tabs,
@@ -285,32 +369,35 @@ fun BrowserToolbar(
                     onDownloadsRingClick = onDownloadsRingClick,
                     showVideoButton = showVideoButton,
                     onVideoClick = onVideoClick,
+                    onStopClick = onStopClick,
                     onAddressClick = onAddressClick,
                     onShieldClick = onShieldClick,
                     onSelectTab = onSelectTab,
                     // Swiping on the last tab opens a new tab; it stays private when the current tab is private.
                     onNewTabSwipe = { onNewTabClick(tab?.isPrivate == true) },
-                    statusIcon = statusIcon,
+                    siteBadge = siteBadge,
                     connectionVpn = connectionVpn,
                     orbotProxy = orbotProxy,
                     onConnectionClick = onConnectionClick,
                     modifier = Modifier.weight(1f),
                 )
 
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(ToolbarDimens.tabsSpacer))
 
-                // Tabs counter: 48 dp clickable box with 26 dp rounded square (8 dp corner) outline 2 dp onSurface
+                // Tabs counter: 48 dp clickable box with 20 dp rounded square (6 dp corner) outline 2 dp onSurface
                 var showNewTabMenu by remember { mutableStateOf(false) }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(ToolbarDimens.touchTarget)
                         .combinedClickable(
+                            role = Role.Button,
                             onClick = { onTabsClick() },
                             onLongClick = {
                                 haptics.tick()
                                 showNewTabMenu = true
                             },
-                        ),
+                        )
+                        .semantics { contentDescription = "Tabs, $tabCount open" },
                     contentAlignment = Alignment.Center,
                 ) {
                     DropdownMenu(expanded = showNewTabMenu, onDismissRequest = { showNewTabMenu = false }) {
@@ -335,18 +422,20 @@ fun BrowserToolbar(
                                 scaleX = pulseScale.value
                                 scaleY = pulseScale.value
                             }
-                            .size(26.dp)
+                            .size(ToolbarDimens.tabsBoxSize)
                             .border(
-                                BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
-                                RoundedCornerShape(8.dp),
+                                BorderStroke(ToolbarDimens.tabsBoxStroke, MaterialTheme.colorScheme.onSurface),
+                                RoundedCornerShape(ToolbarDimens.tabsBoxCorner),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = tabCount.toString(),
-                            style = MaterialTheme.typography.labelLarge,
+                            text = tabCountLabel(tabCount),
+                            style = if (tabCount > 99) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -356,16 +445,20 @@ fun BrowserToolbar(
                     onClick = {
                         showMenuSheet = true
                     },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(ToolbarDimens.touchTarget),
                 ) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = "Menu",
+                        modifier = Modifier.size(ToolbarDimens.outerGlyph),
+                    )
                 }
             }
         }
 
-        // Inner edge hairline for TOP position (at the bottom of the toolbar)
+        // Inner edge hairline / loading line for TOP position (at the bottom of the toolbar)
         if (toolbarPosition == ToolbarPosition.TOP) {
-            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            ToolbarEdgeLine(isLoading = tab?.isLoading == true, progress = animatedProgress)
         }
     }
     }
@@ -456,6 +549,32 @@ fun BrowserToolbar(
 }
 
 @Composable
+private fun ToolbarEdgeLine(
+    isLoading: Boolean,
+    progress: Float,
+) {
+    if (isLoading) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ToolbarDimens.progressHeight),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+    } else {
+        HorizontalDivider(
+            thickness = ToolbarDimens.hairlineThickness,
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+    }
+}
+
+@Composable
 private fun AddressPill(
     tab: TabState?,
     tabs: List<TabState>,
@@ -464,11 +583,16 @@ private fun AddressPill(
     onDownloadsRingClick: () -> Unit = {},
     showVideoButton: Boolean = false,
     onVideoClick: () -> Unit = {},
+    onStopClick: () -> Unit = {},
     onAddressClick: () -> Unit,
     onShieldClick: () -> Unit,
     onSelectTab: (Long) -> Unit,
     onNewTabSwipe: () -> Unit = {},
-    statusIcon: @Composable () -> Unit,
+    siteBadge: @Composable (
+        tab: TabState,
+        onConnectionClick: () -> Unit,
+        badge: @Composable (statusDot: SiteStatusDot?) -> Unit,
+    ) -> Unit,
     connectionVpn: VpnState? = null,
     orbotProxy: Boolean = false,
     onConnectionClick: () -> Unit = {},
@@ -478,34 +602,40 @@ private fun AddressPill(
     val scope = rememberCoroutineScope()
     val url = tab?.url.orEmpty()
     val isBlank = tab == null || url.isEmpty() || url == "about:blank"
+    val isPrivate = tab?.isPrivate == true
     val isHttp = url.startsWith("http://", ignoreCase = true)
-    // Ring around the site icon: colour = connection level; null (no ring) when the setting is off or the page is not a web page
+    // Ring around the site icon: colour = connection level; null when the setting is off or the page is not a web page
     val connection = if (!isBlank && tab?.interstitialState == null && tab?.showsBlockPage != true) {
         val proxyFailed = tab.rescueState?.kind == LoadFailureKind.PROXY
         connectionVpn?.let { ConnectionSafety.levelOf(url, it, orbotProxy, proxyFailed) }
     } else {
         null
     }
-    val ringed: @Composable (@Composable () -> Unit) -> Unit = { glyph ->
-        if (connection != null) {
-            ConnectionRing(connection, onConnectionClick) { glyph() }
-        } else {
-            // No ring (VPN state off): the icon still opens the site menu (VirusTotal check)
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .clickable(onClickLabel = "Site menu", onClick = onConnectionClick),
-                contentAlignment = Alignment.Center,
-            ) { glyph() }
-        }
-    }
 
     val host = try {
-        if (isBlank) "Search or type link"
-        else Uri.parse(url).host ?: url
+        when {
+            isBlank && isPrivate -> "Search privately"
+            isBlank -> "Search or type link"
+            else -> Uri.parse(url).host ?: url
+        }
     } catch (_: Exception) {
         url
+    }
+
+    val pillBg = if (isPrivate) {
+        MaterialTheme.colorScheme.tertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val textColor = when {
+        isPrivate -> MaterialTheme.colorScheme.onTertiaryContainer
+        isBlank -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val secondaryTint = if (isPrivate) {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     var pillWidthPx by remember { mutableFloatStateOf(0f) }
@@ -515,19 +645,19 @@ private fun AddressPill(
     val prevTab = if (currentIndex > 0) tabs[currentIndex - 1] else null
     val nextTab = if (currentIndex in 0 until tabs.size - 1) tabs[currentIndex + 1] else null
 
-    val animatedProgress by animateFloatAsState(
-        targetValue = if (tab?.isLoading == true) tab.progress.coerceIn(0.05f, 1f) else 0f,
-        animationSpec = Motion.standard(),
-        label = "pillProgress",
+    val pillShape = RoundedCornerShape(ToolbarDimens.pillCorner)
+    val activeSmartSlot = smartSlot(
+        isBlank = isBlank,
+        isLoading = tab?.isLoading == true,
+        hasDownload = downloadSummary != null,
+        showVideo = showVideoButton,
     )
-
-    val pillShape = RoundedCornerShape(22.dp)
 
     Box(
         modifier = modifier
-            .height(44.dp)
+            .height(ToolbarDimens.pillHeight)
             .clip(pillShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .background(pillBg)
             .onSizeChanged { pillWidthPx = it.width.toFloat() }
             .pointerInput(tab?.id, tabs) {
                 detectTapGestures(onTap = { onAddressClick() })
@@ -565,93 +695,52 @@ private fun AddressPill(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = if (tab?.siteBarState != null || connection != null) 4.dp else 12.dp, end = 4.dp),
+                .padding(
+                    start = if (!isBlank) ToolbarDimens.pillBadgeStartPadding else ToolbarDimens.pillBlankStartPadding,
+                    end = ToolbarDimens.pillEndPadding,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // FMHY status icon (32 dp touch box, 18 dp glyph) with its own tap popover
-            if (!isBlank) {
-                statusIcon()
-                if (tab?.siteBarState != null) Spacer(modifier = Modifier.width(4.dp))
-            }
-
-            // Leading 20 dp site favicon; a blocked page gets a neutral warning, never a site's icon
             if (isBlank) {
-                if (tab?.isPrivate == true) {
+                if (isPrivate) {
                     Icon(
-                        imageVector = Icons.Default.Security,
+                        imageVector = Icons.Outlined.PrivacyTip,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(ToolbarDimens.pillGlyph),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Default.Search,
+                        imageVector = Icons.Outlined.Search,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(ToolbarDimens.pillGlyph),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else if (tab?.interstitialState != null || tab?.showsBlockPage == true) {
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else if (tab?.favicon != null && !tab.isPrivate) {
-                ringed {
-                    Image(
-                        bitmap = tab.favicon.asImageBitmap(),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape),
-                    )
-                }
-            } else if (tab?.isPrivate == true) {
-                ringed {
-                    Icon(
-                        imageVector = Icons.Default.Security,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            } else if (tab?.siteBarState == null || connection != null) {
-                // Placeholder only when there's no status icon (or the ring needs something to wrap), so the pill stays uncluttered
-                ringed {
-                    Icon(
-                        imageVector = Icons.Outlined.Public,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            } else {
+                siteBadge(tab, onConnectionClick) { statusDot ->
+                    SiteBadgeVisual(
+                        tab = tab,
+                        connection = connection,
+                        isHttp = isHttp,
+                        pillBg = pillBg,
+                        statusDot = statusDot,
                     )
                 }
             }
 
-            // Only flag insecure pages; HTTPS is the normal case and needs no lock
-            if (connection == null && isHttp && url.isNotEmpty() && url != "about:blank") {
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = "Not secure",
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(ToolbarDimens.pillTextGap))
 
             // Host text with horizontal swipe translation
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clipToBounds()
+                    .clipToBounds(),
             ) {
                 Text(
                     text = host,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -660,6 +749,11 @@ private fun AddressPill(
                 )
 
                 // Neighbor tab host sliding in during drag
+                val neighborColor = if (isPrivate) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
                 if (dragOffset.value > 0 && prevTab != null && pillWidthPx > 0) {
                     val prevHost = try {
                         if (prevTab.url == "about:blank" || prevTab.url.isEmpty()) "New tab"
@@ -670,7 +764,7 @@ private fun AddressPill(
                     Text(
                         text = prevHost,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = neighborColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -682,7 +776,7 @@ private fun AddressPill(
                     Text(
                         text = if (tab.isPrivate) "New private tab" else "New tab",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = neighborColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -699,7 +793,7 @@ private fun AddressPill(
                     Text(
                         text = nextHost,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = neighborColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -709,107 +803,280 @@ private fun AddressPill(
                 }
             }
 
-            AnimatedVisibility(
-                visible = showVideoButton && !isBlank,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clickable(onClick = onVideoClick)
-                        .semantics { contentDescription = "Download video" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.VideoFile,
+            SmartSlotAction(
+                slot = activeSmartSlot,
+                downloadFraction = downloadSummary?.fraction,
+                stopTint = if (isPrivate) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
+                videoTint = secondaryTint,
+                onStopClick = onStopClick,
+                onDownloadsRingClick = onDownloadsRingClick,
+                onVideoClick = onVideoClick,
+            )
+
+            // Shield with optional blocked count pill (not shown on blank tabs)
+            if (!isBlank) {
+                val isBlockingOn = tab.sitePrefs?.adblock != false && tab.sitePrefs?.fixSite != true
+                val badgeCount = shieldBadgeCount(
+                    showBlockedCount = showBlockedCount,
+                    blocked = tab.blocked,
+                    isLoading = tab.isLoading,
+                )
+                ShieldPillButton(
+                    isBlockingOn = isBlockingOn,
+                    badgeCount = badgeCount,
+                    onTint = secondaryTint,
+                    onClick = onShieldClick,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SiteBadgeVisual(
+    tab: TabState,
+    connection: ConnectionLevel?,
+    isHttp: Boolean,
+    pillBg: Color,
+    statusDot: SiteStatusDot?,
+) {
+    val isInterstitialOrBlock = tab.interstitialState != null || tab.showsBlockPage
+    val ringColor = when {
+        isInterstitialOrBlock -> null
+        connection != null -> connectionColor(connection)
+        isHttp -> MaterialTheme.colorScheme.error
+        else -> null
+    }
+    Box(
+        modifier = Modifier.size(ToolbarDimens.badgeSize),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(ToolbarDimens.badgeRingSize)
+                .then(
+                    if (ringColor != null) {
+                        Modifier.border(ToolbarDimens.badgeRingStroke, ringColor, CircleShape)
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            SiteBadgeGlyph(tab = tab, isInterstitialOrBlock = isInterstitialOrBlock)
+        }
+        Crossfade(
+            targetState = statusDot,
+            animationSpec = Motion.standard(),
+            label = "siteStatusDot",
+            // Pushed onto the ring so it never covers the site icon.
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = ToolbarDimens.badgeDotOutset, y = ToolbarDimens.badgeDotOutset),
+        ) { dot ->
+            if (dot != null) {
+                SiteStatusDotBadge(dot = dot, borderColor = pillBg)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SiteBadgeGlyph(
+    tab: TabState,
+    isInterstitialOrBlock: Boolean,
+) {
+    val glyphModifier = Modifier.size(ToolbarDimens.badgeGlyph)
+    when {
+        isInterstitialOrBlock -> Icon(
+            imageVector = Icons.Outlined.WarningAmber,
+            contentDescription = null,
+            modifier = glyphModifier,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        tab.favicon != null && !tab.isPrivate -> Image(
+            bitmap = tab.favicon.asImageBitmap(),
+            contentDescription = null,
+            modifier = Modifier
+                .size(ToolbarDimens.badgeFavicon)
+                .clip(RoundedCornerShape(ToolbarDimens.badgeFaviconCorner)),
+        )
+        tab.isPrivate -> Icon(
+            imageVector = Icons.Outlined.PrivacyTip,
+            contentDescription = null,
+            modifier = glyphModifier,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        else -> Icon(
+            imageVector = Icons.Outlined.Public,
+            contentDescription = null,
+            modifier = glyphModifier,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SiteStatusDotBadge(
+    dot: SiteStatusDot,
+    borderColor: Color,
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val fillColor = when (dot) {
+        SiteStatusDot.STAR -> MaterialTheme.colorScheme.tertiary
+        SiteStatusDot.CHECK -> MaterialTheme.colorScheme.primary
+        SiteStatusDot.ALERT -> MaterialTheme.colorScheme.error
+        SiteStatusDot.VT_CHECK -> chipColors(CheckChipTone.OK, isDark, MaterialTheme.colorScheme).second
+    }
+    val icon = when (dot) {
+        SiteStatusDot.STAR -> Icons.Outlined.Star
+        SiteStatusDot.CHECK, SiteStatusDot.VT_CHECK -> Icons.Outlined.Check
+        SiteStatusDot.ALERT -> Icons.Outlined.PriorityHigh
+    }
+    Box(
+        modifier = Modifier
+            .size(ToolbarDimens.badgeDotSize)
+            .background(fillColor, CircleShape)
+            .border(ToolbarDimens.badgeDotBorder, borderColor, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(ToolbarDimens.badgeDotGlyphSize),
+            tint = MaterialTheme.colorScheme.surface,
+        )
+    }
+}
+
+@Composable
+private fun SmartSlotAction(
+    slot: SmartSlot?,
+    downloadFraction: Float?,
+    stopTint: Color,
+    videoTint: Color,
+    onStopClick: () -> Unit,
+    onDownloadsRingClick: () -> Unit,
+    onVideoClick: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = slot != null,
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        val shownSlot = remember { mutableStateOf(slot) }
+        if (slot != null) shownSlot.value = slot
+        val current = shownSlot.value ?: return@AnimatedVisibility
+        val description = when (current) {
+            SmartSlot.STOP -> "Stop"
+            SmartSlot.DOWNLOAD -> "Downloads"
+            SmartSlot.VIDEO -> "Download video"
+        }
+        val onClick = when (current) {
+            SmartSlot.STOP -> onStopClick
+            SmartSlot.DOWNLOAD -> onDownloadsRingClick
+            SmartSlot.VIDEO -> onVideoClick
+        }
+        Box(
+            modifier = Modifier
+                .width(ToolbarDimens.smartSlotWidth)
+                .height(ToolbarDimens.touchTarget)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) {
+            Crossfade(targetState = current, label = "smartSlot") { active ->
+                when (active) {
+                    SmartSlot.STOP -> Icon(
+                        imageVector = Icons.Outlined.Close,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(ToolbarDimens.pillGlyph),
+                        tint = stopTint,
+                    )
+                    SmartSlot.DOWNLOAD -> Box(contentAlignment = Alignment.Center) {
+                        if (downloadFraction != null) {
+                            CircularProgressIndicator(
+                                progress = { downloadFraction },
+                                modifier = Modifier.size(ToolbarDimens.downloadRingSize),
+                                strokeWidth = ToolbarDimens.downloadRingStroke,
+                            )
+                        } else {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(ToolbarDimens.downloadRingSize),
+                                strokeWidth = ToolbarDimens.downloadRingStroke,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ArrowDownward,
+                            contentDescription = null,
+                            modifier = Modifier.size(ToolbarDimens.downloadArrowSize),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    SmartSlot.VIDEO -> Icon(
+                        imageVector = Icons.Outlined.VideoFile,
+                        contentDescription = null,
+                        modifier = Modifier.size(ToolbarDimens.pillGlyph),
+                        tint = videoTint,
                     )
                 }
             }
-
-            AnimatedVisibility(
-                visible = downloadSummary != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                val fraction = downloadSummary?.fraction
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clickable(onClick = onDownloadsRingClick)
-                        .semantics { contentDescription = "Downloads" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (fraction != null) {
-                        CircularProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    }
-                }
-            }
-
-            // Shield with blocked count badge INSIDE the pill on the right
-            if (!isBlank) {
-                val isBlockingOn = tab?.sitePrefs?.adblock != false && tab?.sitePrefs?.fixSite != true
-                val shieldIcon = if (isBlockingOn) Icons.Default.Shield else Icons.Default.RemoveModerator
-
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clickable(onClick = {
-                            onShieldClick()
-                        }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (showBlockedCount && tab != null && tab.blocked > 0) {
-                        BadgedBox(
-                            badge = {
-                                Badge(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ) {
-                                    Text(tab.blocked.toString())
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = shieldIcon,
-                                contentDescription = "Shield",
-                                modifier = Modifier.size(20.dp),
-                                tint = if (isBlockingOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        Icon(
-                            imageVector = shieldIcon,
-                            contentDescription = "Shield",
-                            modifier = Modifier.size(20.dp),
-                            tint = if (isBlockingOn) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
         }
+    }
+}
 
-        // Progress line (2 dp line along the pill's bottom inner edge)
-        if (tab?.isLoading == true) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth(animatedProgress)
-                    .height(2.dp)
-                    .background(MaterialTheme.colorScheme.primary),
+@Composable
+private fun ShieldPillButton(
+    isBlockingOn: Boolean,
+    badgeCount: Int?,
+    onTint: Color,
+    onClick: () -> Unit,
+) {
+    val shieldIcon = if (isBlockingOn) Icons.Outlined.Shield else Icons.Outlined.RemoveModerator
+    val shieldTint = if (isBlockingOn) onTint else MaterialTheme.colorScheme.error
+    val description = if (badgeCount != null) "Shield, $badgeCount blocked" else "Shield"
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = shieldIcon,
+                contentDescription = null,
+                modifier = Modifier.size(ToolbarDimens.pillGlyph),
+                tint = shieldTint,
             )
+            if (badgeCount != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(
+                            x = ToolbarDimens.shieldBadgeOffsetX,
+                            y = ToolbarDimens.shieldBadgeOffsetY,
+                        )
+                        .defaultMinSize(
+                            minWidth = ToolbarDimens.shieldBadgeMinWidth,
+                            minHeight = ToolbarDimens.shieldBadgeMinHeight,
+                        )
+                        .clip(RoundedCornerShape(ToolbarDimens.shieldBadgeCorner))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = ToolbarDimens.shieldBadgePaddingH),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = badgeCount.toString(),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = ToolbarDimens.shieldBadgeTextSize,
+                        lineHeight = ToolbarDimens.shieldBadgeLineHeight,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
     }
 }
@@ -833,28 +1100,33 @@ private fun FindInPageBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .height(ToolbarDimens.barHeight)
+            .padding(
+                start = ToolbarDimens.findBarStartPadding,
+                end = ToolbarDimens.findBarEndPadding,
+                top = ToolbarDimens.findBarVerticalPadding,
+                bottom = ToolbarDimens.findBarVerticalPadding,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Pill shaped search input
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(44.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .height(ToolbarDimens.pillHeight)
+                .clip(RoundedCornerShape(ToolbarDimens.pillCorner))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = ToolbarDimens.pillBlankStartPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Default.Search,
+                imageVector = Icons.Outlined.Search,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(ToolbarDimens.pillGlyph),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(ToolbarDimens.pillTextGap))
 
             BasicTextField(
                 value = query,
@@ -881,7 +1153,7 @@ private fun FindInPageBar(
 
             if (query.isNotEmpty()) {
                 val matchText = if (totalMatches > 0) {
-                    "${activeIndex + 1}/$totalMatches"
+                    "${activeIndex + 1} / $totalMatches"
                 } else {
                     "No matches"
                 }
@@ -898,14 +1170,26 @@ private fun FindInPageBar(
             }
         }
 
-        IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Previous")
+        IconButton(onClick = onPrevious, modifier = Modifier.size(ToolbarDimens.touchTarget)) {
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowUp,
+                contentDescription = "Previous",
+                modifier = Modifier.size(ToolbarDimens.outerGlyph),
+            )
         }
-        IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Next")
+        IconButton(onClick = onNext, modifier = Modifier.size(ToolbarDimens.touchTarget)) {
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = "Next",
+                modifier = Modifier.size(ToolbarDimens.outerGlyph),
+            )
         }
-        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Default.Close, contentDescription = "Close")
+        IconButton(onClick = onClose, modifier = Modifier.size(ToolbarDimens.touchTarget)) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Close",
+                modifier = Modifier.size(ToolbarDimens.outerGlyph),
+            )
         }
     }
 }

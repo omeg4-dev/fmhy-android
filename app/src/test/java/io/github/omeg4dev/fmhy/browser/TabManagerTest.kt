@@ -116,7 +116,11 @@ class TabManagerTest {
             coroutineScope = CoroutineScope(Dispatchers.Unconfined),
         )
         val hooks = object : BrowserHooks {
-            override val siteStatusIcon: @androidx.compose.runtime.Composable (TabState) -> Unit = {}
+            override val siteBadge: @androidx.compose.runtime.Composable (
+                TabState,
+                () -> Unit,
+                @androidx.compose.runtime.Composable (SiteStatusDot?) -> Unit,
+            ) -> Unit = { _, _, badge -> badge(null) }
             override fun handleCreateWindow(
                 context: Context,
                 tab: TabState,
