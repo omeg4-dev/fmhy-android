@@ -8,12 +8,14 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,14 +31,19 @@ class DownloadChecksTest {
         private val onLookupLink: suspend (String) -> ServiceResult = {
             ServiceResult(service, ScanVerdict.UNKNOWN)
         },
+        private val onPoll: suspend (PendingAnalysis) -> ServiceResult? = { null },
     ) : ScanClient {
+        var polls = 0
         override suspend fun lookupFile(sha256: String): ServiceResult = onLookupFile(sha256)
         override suspend fun lookupLink(url: String): ServiceResult = onLookupLink(url)
         override suspend fun upload(fileName: String, size: Long, open: () -> InputStream): PendingAnalysis =
             PendingAnalysis(service, "id", 0L)
         override suspend fun submitLink(url: String): PendingAnalysis =
             PendingAnalysis(service, "id", 0L)
-        override suspend fun poll(pending: PendingAnalysis, sha256: String?): ServiceResult? = null
+        override suspend fun poll(pending: PendingAnalysis, sha256: String?): ServiceResult? {
+            polls++
+            return onPoll(pending)
+        }
     }
 
     private fun buildZip(entries: List<Pair<String, ByteArray>>): ByteArray {
@@ -221,5 +228,95 @@ class DownloadChecksTest {
         val final = job.await()
         assertEquals(ScanVerdict.NO_FLAGS, final.inner[0].verdict)
         assertEquals(ScanError.LIMIT, final.inner[1].services.single().error)
+    }
+
+    private fun pendingFile(vararg services: ScanService) = ScanResult(
+        kind = ScanKind.FILE,
+        sha256 = "sha",
+        services = emptyList(),
+        checkedAt = 0L,
+        pending = services.map { PendingAnalysis(it, "a-${it.name}", 0L) },
+    )
+
+    @Test
+    fun noKeyMeansNoPollAndPendingKeptUntilKeyReturns() = runTest {
+        val vt = FakeScanClient(
+            service = ScanService.VIRUSTOTAL,
+            onPoll = { ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.NO_FLAGS, flagged = 0, engines = 61) },
+        )
+        val runner = ScanRunner(clientFor = { vt }, clock = { testScheduler.currentTime })
+        val ready = MutableStateFlow(emptyList<ScanService>())
+
+        val job = async { runner.awaitPending(pendingFile(ScanService.VIRUSTOTAL), 30_000L, ready) }
+        advanceTimeBy(30 * 60 * 1000L)
+        runCurrent()
+        assertEquals(0, vt.polls)
+        assertFalse(job.isCompleted)
+
+        ready.value = listOf(ScanService.VIRUSTOTAL)
+        val done = job.await()
+        assertEquals(1, vt.polls)
+        assertTrue(done.pending.isEmpty())
+        assertEquals(ScanVerdict.NO_FLAGS, done.verdict)
+        // Time spent without a key does not count toward the 20-minute limit.
+        assertNull(done.services.single().detail)
+    }
+
+    @Test
+    fun readyServiceIsPolledWhileServiceWithoutKeyStaysPending() = runTest {
+        val vt = FakeScanClient(service = ScanService.VIRUSTOTAL)
+        val ha = FakeScanClient(
+            service = ScanService.HYBRID_ANALYSIS,
+            onPoll = { ServiceResult(ScanService.HYBRID_ANALYSIS, ScanVerdict.NO_FLAGS) },
+        )
+        val runner = ScanRunner(
+            clientFor = { if (it == ScanService.VIRUSTOTAL) vt else ha },
+            clock = { testScheduler.currentTime },
+        )
+        val ready = MutableStateFlow(listOf(ScanService.HYBRID_ANALYSIS))
+
+        val job = async {
+            runner.awaitPending(pendingFile(ScanService.VIRUSTOTAL, ScanService.HYBRID_ANALYSIS), 30_000L, ready)
+        }
+        advanceTimeBy(5 * 60 * 1000L)
+        runCurrent()
+        assertEquals(1, ha.polls)
+        assertEquals(0, vt.polls)
+        assertFalse(job.isCompleted)
+        job.cancel()
+    }
+
+    @Test
+    fun keyRemovedDuringPollKeepsPendingInsteadOfKeyProblem() = runTest {
+        val ready = MutableStateFlow(listOf(ScanService.VIRUSTOTAL))
+        val vt = FakeScanClient(
+            service = ScanService.VIRUSTOTAL,
+            onPoll = {
+                ready.value = emptyList()
+                ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.UNKNOWN, error = ScanError.BAD_KEY)
+            },
+        )
+        val runner = ScanRunner(clientFor = { vt }, clock = { testScheduler.currentTime })
+
+        val job = async { runner.awaitPending(pendingFile(ScanService.VIRUSTOTAL), 30_000L, ready) }
+        advanceTimeBy(5 * 60 * 1000L)
+        runCurrent()
+        assertEquals(1, vt.polls)
+        assertFalse(job.isCompleted)
+        job.cancel()
+    }
+
+    @Test
+    fun linkScanWithoutKeyGatingStillFailsWithKeyProblem() = runTest {
+        val vt = FakeScanClient(
+            service = ScanService.VIRUSTOTAL,
+            onPoll = { ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.UNKNOWN, error = ScanError.BAD_KEY) },
+        )
+        val runner = ScanRunner(clientFor = { vt }, clock = { testScheduler.currentTime })
+
+        val done = runner.awaitPending(pendingFile(ScanService.VIRUSTOTAL), 5_000L, ready = null)
+        assertEquals(1, vt.polls)
+        assertTrue(done.pending.isEmpty())
+        assertEquals(ScanError.BAD_KEY, done.services.single().error)
     }
 }

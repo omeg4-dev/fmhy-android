@@ -24,13 +24,23 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+
+// A key with characters that can't go into an HTTP header makes OkHttp throw IllegalArgumentException.
+private fun errorOf(e: Exception): ScanError = when (e) {
+    is ScanException -> e.error
+    is IllegalArgumentException -> ScanError.BAD_KEY
+    else -> ScanError.OTHER
+}
 
 sealed interface CheckSource {
     val fileName: String
@@ -187,9 +197,12 @@ class DownloadChecks(
             return ScanResult(ScanKind.LINK, null, listOf(failed(service, errorOf(e))), clock())
         }
         debugLog("submit ${service.name} accepted, analysis=${pending.analysisId}")
-        val done = awaitPending(
+        // Link scans are not key-gated: without a key they fail instead of waiting.
+        val done = runner.awaitPending(
             ScanResult(ScanKind.LINK, null, emptyList(), clock(), pending = listOf(pending)),
             pollEveryMs = 5_000L,
+            ready = null,
+            log = ::debugLog,
         )
         return done.copy(services = done.services.map { it.copy(reportUrl = reportUrl) })
     }
@@ -257,53 +270,12 @@ class DownloadChecks(
         }
     }
 
-    suspend fun awaitPending(result: ScanResult, pollEveryMs: Long = 30_000L): ScanResult {
-        val maxWaitMs = 20 * 60 * 1000L
-        val start = clock()
-        var current = result
-
-        while (current.pending.isNotEmpty()) {
-            val remainingPending = mutableListOf<PendingAnalysis>()
-            val updatedServices = current.services.toMutableList()
-
-            for (pending in current.pending) {
-                if (clock() - start >= maxWaitMs) {
-                    updatedServices.removeAll { it.service == pending.service }
-                    updatedServices.add(
-                        ServiceResult(
-                            service = pending.service,
-                            verdict = ScanVerdict.UNKNOWN,
-                            detail = "Analysis is taking longer than usual. Check again later.",
-                            reportUrl = current.sha256?.let { ScanLinks.fileReport(pending.service, it) },
-                            error = null,
-                        ),
-                    )
-                } else {
-                    val pollResult = guarded(pending.service) { client(pending.service).poll(pending, current.sha256) }
-                    if (pollResult != null) {
-                        updatedServices.removeAll { it.service == pending.service }
-                        updatedServices.add(pollResult)
-                    } else {
-                        remainingPending.add(pending)
-                    }
-                }
-            }
-
-            current = current.copy(
-                services = updatedServices,
-                checkedAt = clock(),
-                pending = remainingPending,
-            )
-
-            if (current.pending.isNotEmpty()) {
-                if (clock() - start >= maxWaitMs) {
-                    continue
-                }
-                delay(pollEveryMs)
-            }
-        }
-        return current
-    }
+    /**
+     * Waits for the file analyses in [result]. A service without a key (cleared or switched off) is not polled:
+     * its analysis stays pending and polling resumes once the key is back, also after an app restart.
+     */
+    suspend fun awaitPending(result: ScanResult, pollEveryMs: Long = 30_000L): ScanResult =
+        runner.awaitPending(result, pollEveryMs, ready = prefs.map { it.readyServices }, log = ::debugLog)
 
     // Debug builds only: lets an emulator test see that a submit or upload reached the service.
     private fun debugLog(msg: String) {
@@ -324,12 +296,6 @@ class DownloadChecks(
     private fun failed(service: ScanService, error: ScanError) =
         ServiceResult(service = service, verdict = ScanVerdict.UNKNOWN, error = error)
 
-    // A key with characters that can't go into an HTTP header makes OkHttp throw IllegalArgumentException.
-    private fun errorOf(e: Exception): ScanError = when (e) {
-        is ScanException -> e.error
-        is IllegalArgumentException -> ScanError.BAD_KEY
-        else -> ScanError.OTHER
-    }
 
     fun notifyAnalysisDone(id: Int, fileName: String?, result: ScanResult) {
         if (DownloadService.isAppInForeground()) return
@@ -391,6 +357,100 @@ internal class ScanRunner(
         services = lookupParallel(services) { it.lookupFile(sha256) },
         checkedAt = clock(),
     )
+
+    /**
+     * Polls every pending analysis until all are done or [maxWaitMs] has passed. With [ready] set, a service that
+     * is not in it is not polled and its analysis stays pending; when only such analyses are left this suspends
+     * until one of their services is ready again, then restarts the timeout. With [ready] null every service is
+     * polled with whatever key it has.
+     */
+    suspend fun awaitPending(
+        result: ScanResult,
+        pollEveryMs: Long = 30_000L,
+        ready: Flow<List<ScanService>>?,
+        maxWaitMs: Long = 20 * 60 * 1000L,
+        log: (String) -> Unit = {},
+    ): ScanResult {
+        var start = clock()
+        var current = result
+
+        while (current.pending.isNotEmpty()) {
+            val remainingPending = mutableListOf<PendingAnalysis>()
+            val updatedServices = current.services.toMutableList()
+            val readyNow = ready?.first()
+
+            for (pending in current.pending) {
+                val name = pending.service.name
+                if (readyNow != null && pending.service !in readyNow) {
+                    log("poll $name skipped: no key")
+                    remainingPending.add(pending)
+                } else if (clock() - start >= maxWaitMs) {
+                    updatedServices.removeAll { it.service == pending.service }
+                    updatedServices.add(
+                        ServiceResult(
+                            service = pending.service,
+                            verdict = ScanVerdict.UNKNOWN,
+                            detail = "Analysis is taking longer than usual. Check again later.",
+                            reportUrl = current.sha256?.let { ScanLinks.fileReport(pending.service, it) },
+                            error = null,
+                        ),
+                    )
+                } else {
+                    val pollResult = guardedPoll(pending, current.sha256)
+                    when {
+                        pollResult == null -> {
+                            log("poll $name running")
+                            remainingPending.add(pending)
+                        }
+                        // The key was removed while this request was in flight: keep the analysis, not the 401.
+                        pollResult.error == ScanError.BAD_KEY && ready != null &&
+                            pending.service !in ready.first() -> {
+                            log("poll $name key removed mid-poll, kept pending")
+                            remainingPending.add(pending)
+                        }
+                        else -> {
+                            log("poll $name done verdict=${pollResult.verdict} error=${pollResult.error}")
+                            updatedServices.removeAll { it.service == pending.service }
+                            updatedServices.add(pollResult)
+                        }
+                    }
+                }
+            }
+
+            current = current.copy(
+                services = updatedServices,
+                checkedAt = clock(),
+                pending = remainingPending,
+            )
+
+            if (current.pending.isEmpty()) break
+            val waiting = current.pending.map { it.service }.toSet()
+            val readyAfter = ready?.first()
+            if (readyAfter != null && waiting.none { it in readyAfter }) {
+                log("waiting for a key: ${waiting.joinToString { it.name }}")
+                ready.first { list -> list.any { it in waiting } }
+                log("key back, polling resumes")
+                start = clock()
+            } else if (clock() - start < maxWaitMs) {
+                delay(pollEveryMs)
+            }
+        }
+        return current
+    }
+
+    // Clients map HTTP and network failures themselves; anything else must not crash the app.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun guardedPoll(pending: PendingAnalysis, sha256: String?): ServiceResult? = try {
+        clientFor(pending.service).poll(pending, sha256)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        ServiceResult(
+            service = pending.service,
+            verdict = ScanVerdict.UNKNOWN,
+            error = errorOf(e),
+        )
+    }
 
     suspend fun checkInner(
         open: () -> InputStream,

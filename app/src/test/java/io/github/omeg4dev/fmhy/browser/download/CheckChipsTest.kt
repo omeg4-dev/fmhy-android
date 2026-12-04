@@ -176,4 +176,23 @@ class CheckChipsTest {
         assertEquals("Unknown", plainChip.text)
         assertEquals(CheckChipAction.SHOW_RESULT, plainChip.action)
     }
+
+    @Test
+    fun pendingAtServiceWithoutKeyNamesServiceAndOpensReport() {
+        val result = makeResult(pending = listOf(PendingAnalysis(ScanService.VIRUSTOTAL, "a", 0L)))
+        val chip = CheckChips.build(result = result, readyServices = emptyList()).single()
+        assertEquals(ScanService.VIRUSTOTAL, chip.service)
+        assertEquals("Analysis running", chip.text)
+        assertEquals(CheckChipIcon.SPINNER, chip.icon)
+        assertEquals(CheckChipAction.OPEN_REPORT, chip.action)
+    }
+
+    @Test
+    fun pendingAtReadyServiceKeepsCombinedRunningChip() {
+        val result = makeResult(pending = listOf(PendingAnalysis(ScanService.VIRUSTOTAL, "a", 0L)))
+        val chip = CheckChips.build(result = result, readyServices = listOf(ScanService.VIRUSTOTAL)).single()
+        assertNull(chip.service)
+        assertEquals("Analysis running", chip.text)
+        assertEquals(CheckChipAction.SHOW_RESULT, chip.action)
+    }
 }

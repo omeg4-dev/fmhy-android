@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 
 enum class CheckChipTone { OK, WARN, DANGER, NEUTRAL, RUNNING }
 enum class CheckChipIcon { SHIELD_CHECK, WARNING, SHIELD_X, SHIELD_UNKNOWN, SPINNER, CLOUD_OFF }
-enum class CheckChipAction { SHOW_RESULT, UPLOAD, TOO_BIG, RETRY }
+enum class CheckChipAction { SHOW_RESULT, UPLOAD, TOO_BIG, RETRY, OPEN_REPORT }
 
 data class CheckChip(
     val service: ScanService?,
@@ -78,6 +78,19 @@ object CheckChips {
                 tone = tone,
                 text = text,
                 action = CheckChipAction.SHOW_RESULT,
+            )
+        }
+
+        // 2a. Analysis pending only at services without a key: the app doesn't poll them, so name the service and
+        //     open its report page, where the analysis can still be followed.
+        val waitingFor = result.pending.map { it.service }.distinct()
+        if (waitingFor.isNotEmpty() && waitingFor.none { it in readyServices } && result.sha256 != null) {
+            return CheckChip(
+                service = waitingFor.first(),
+                icon = CheckChipIcon.SPINNER,
+                tone = CheckChipTone.RUNNING,
+                text = "Analysis running",
+                action = CheckChipAction.OPEN_REPORT,
             )
         }
 

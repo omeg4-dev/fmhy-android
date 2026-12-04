@@ -1372,6 +1372,15 @@ private fun DownloadEntryRow(
                         onClick = { chip ->
                             when (chip.action) {
                                 CheckChipAction.SHOW_RESULT -> onShowResult(item)
+                                CheckChipAction.OPEN_REPORT -> {
+                                    val sha = item.check.sha256
+                                    val service = chip.service
+                                    if (sha != null && service != null) {
+                                        onOpenUrl(ScanLinks.fileReport(service, sha))
+                                    } else {
+                                        onShowResult(item)
+                                    }
+                                }
                                 CheckChipAction.UPLOAD, CheckChipAction.TOO_BIG -> {
                                     val service = chip.service ?: CheckPolicy.uploadService(
                                         check = item.check,

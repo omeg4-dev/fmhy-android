@@ -6,6 +6,12 @@ private val WEB_URL_FALLBACK_REGEX = Regex(
     """https?://[^\s<>"{}|\\^`]+|(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}(?::\d{1,5})?(?:/[^\s<>"{}|\\^`]*)?"""
 )
 
+// An explicit http(s) link wins over any scheme-less match: Patterns.WEB_URL needs a dotted host, so it skips
+// http://localhost:8793/x.apk and would take the file name x.apk as the domain.
+private val SCHEME_URL_REGEX = Regex("""https?://[^\s<>"{}|\\^`]+""", RegexOption.IGNORE_CASE)
+
+private fun String.trimUrlEnd(): String = trimEnd('.', ',', ';', '!', '?', ')')
+
 fun looksLikeUrl(query: String): Boolean {
     val trimmed = query.trim()
     if (trimmed.isEmpty() || trimmed.contains(' ') || trimmed.contains('\t') || trimmed.contains('\n')) {
@@ -39,6 +45,11 @@ fun extractFirstUrl(text: String): String {
     val trimmed = text.trim()
     if (trimmed.isEmpty()) return ""
 
+    SCHEME_URL_REGEX.findAll(trimmed)
+        .map { it.value.trimUrlEnd() }
+        .firstOrNull { it.substringAfter("://").isNotEmpty() }
+        ?.let { return it }
+
     val pattern = try {
         android.util.Patterns.WEB_URL
     } catch (_: Throwable) {
@@ -48,12 +59,12 @@ fun extractFirstUrl(text: String): String {
     if (pattern != null) {
         val matcher = pattern.matcher(trimmed)
         if (matcher.find()) {
-            return matcher.group().trimEnd('.', ',', ';', '!', '?', ')')
+            return matcher.group().trimUrlEnd()
         }
     } else {
         val match = WEB_URL_FALLBACK_REGEX.find(trimmed)
         if (match != null) {
-            return match.value.trimEnd('.', ',', ';', '!', '?', ')')
+            return match.value.trimUrlEnd()
         }
     }
     return trimmed
