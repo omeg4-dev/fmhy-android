@@ -10,7 +10,10 @@ import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_BLOCKING_ELEMENT_HIDING
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_BLOCKING_ENABLED_LISTS
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_BLOCKING_SCRIPTLETS
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_BLOCKING_SHOW_BLOCKED_COUNT
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHECK_ALL_DOWNLOADS
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHECK_AUTO_RISKY
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHECK_AUTO_UPLOAD
+import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHECK_AUTO_UPLOAD_ASKED
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHECK_EXPLAIN_SHOWN
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHECK_FMHY_DOWNLOAD_STATUS
 import io.github.omeg4dev.fmhy.data.SettingsKeys.KEY_CHECK_HA_KEY
@@ -148,6 +151,9 @@ internal fun DefaultSettingsRepository.readCheckPrefs(prefs: Preferences): Check
         hybridKey = prefs[KEY_CHECK_HA_KEY] ?: default.hybridKey,
         holdUntilChecked = prefs[KEY_CHECK_HOLD] ?: default.holdUntilChecked,
         autoCheckRisky = prefs[KEY_CHECK_AUTO_RISKY] ?: default.autoCheckRisky,
+        checkAllDownloads = prefs[KEY_CHECK_ALL_DOWNLOADS] ?: default.checkAllDownloads,
+        autoUpload = prefs[KEY_CHECK_AUTO_UPLOAD] ?: default.autoUpload,
+        autoUploadAsked = prefs[KEY_CHECK_AUTO_UPLOAD_ASKED] ?: default.autoUploadAsked,
         keyPromptShown = prefs[KEY_CHECK_KEY_PROMPT_SHOWN] ?: default.keyPromptShown,
         explainShown = prefs[KEY_CHECK_EXPLAIN_SHOWN] ?: default.explainShown,
         fmhyDownloadStatus = prefs[KEY_CHECK_FMHY_DOWNLOAD_STATUS] ?: default.fmhyDownloadStatus,
@@ -160,6 +166,9 @@ internal fun DefaultSettingsRepository.writeCheckPrefs(prefs: MutablePreferences
     prefs[KEY_CHECK_HA_KEY] = p.hybridKey.trim()
     prefs[KEY_CHECK_HOLD] = p.holdUntilChecked
     prefs[KEY_CHECK_AUTO_RISKY] = p.autoCheckRisky
+    prefs[KEY_CHECK_ALL_DOWNLOADS] = p.checkAllDownloads
+    prefs[KEY_CHECK_AUTO_UPLOAD] = p.autoUpload
+    prefs[KEY_CHECK_AUTO_UPLOAD_ASKED] = p.autoUploadAsked
     prefs[KEY_CHECK_KEY_PROMPT_SHOWN] = p.keyPromptShown
     prefs[KEY_CHECK_EXPLAIN_SHOWN] = p.explainShown
     prefs[KEY_CHECK_FMHY_DOWNLOAD_STATUS] = p.fmhyDownloadStatus

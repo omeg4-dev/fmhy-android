@@ -258,6 +258,7 @@ internal fun rememberBrowserScreenScope(
     var showKeyPromptDialog by showKeyPromptDialogRef
     val redirectWarningEventRef = remember { mutableStateOf<DownloadEvent.RedirectWarning?>(null) }
     var redirectWarningEvent by redirectWarningEventRef
+    val autoUploadConsentEventRef = remember { mutableStateOf<DownloadEvent.AutoUploadConsentNeeded?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -446,6 +447,7 @@ internal fun rememberBrowserScreenScope(
         updatePrefsRef = updatePrefsRef,
         showKeyPromptDialogRef = showKeyPromptDialogRef,
         redirectWarningEventRef = redirectWarningEventRef,
+        autoUploadConsentEventRef = autoUploadConsentEventRef,
         notificationPermissionLauncher = notificationPermissionLauncher,
         notificationPermissionRequestedThisSessionRef = notificationPermissionRequestedThisSessionRef,
         pendingDownload = pendingDownload,

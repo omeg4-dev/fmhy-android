@@ -40,10 +40,10 @@ enum class CheckChipIcon { SHIELD_CHECK, WARNING, SHIELD_X, SHIELD_UNKNOWN, SPIN
 enum class CheckChipAction { SHOW_RESULT, UPLOAD, TOO_BIG, RETRY }
 
 data class CheckChip(
-    val service: ScanService,
+    val service: ScanService?,
     val icon: CheckChipIcon,
     val tone: CheckChipTone,
-    val text: String,          // what the chip says after the service name, e.g. "0/72", "Unknown · Upload"
+    val text: String,          // what the chip says after the service name (or the whole label when service == null)
     val action: CheckChipAction,
 )
 
@@ -51,137 +51,132 @@ object CheckChips {
     fun build(
         result: ScanResult,
         readyServices: List<ScanService>,
-        fileSize: Long,                       // bytes, 0 if unknown
-        maxUploadBytes: (ScanService) -> Long,
-    ): List<CheckChip> {
-        val chips = mutableListOf<CheckChip>()
-        val handledServices = mutableSetOf<ScanService>()
+    ): List<CheckChip> = listOf(buildCombined(result, readyServices))
 
-        for (s in result.services) {
-            if (handledServices.add(s.service)) {
-                chips.add(buildChip(s.service, s, result, readyServices, fileSize, maxUploadBytes))
-            }
-        }
-
-        for (p in result.pending) {
-            if (handledServices.add(p.service)) {
-                chips.add(buildChip(p.service, null, result, readyServices, fileSize, maxUploadBytes))
-            }
-        }
-
-        return chips
-    }
-
-    private fun buildChip(
-        service: ScanService,
-        serviceResult: ServiceResult?,
+    private fun buildCombined(
         result: ScanResult,
         readyServices: List<ScanService>,
-        fileSize: Long,
-        maxUploadBytes: (ScanService) -> Long,
     ): CheckChip {
-        // 1. s.service is in result.pending (analysis running) -> SPINNER, RUNNING, "Analysis running", SHOW_RESULT.
-        if (result.pending.any { it.service == service }) {
+        val verdict = result.verdict
+
+        // 1. Worst verdict DANGEROUS or SUSPICIOUS (outer or inner) wins even if another service is pending.
+        if (verdict == ScanVerdict.DANGEROUS || verdict == ScanVerdict.SUSPICIOUS) {
+            val (icon, tone) = when (verdict) {
+                ScanVerdict.DANGEROUS -> CheckChipIcon.SHIELD_X to CheckChipTone.DANGER
+                ScanVerdict.SUSPICIOUS -> CheckChipIcon.WARNING to CheckChipTone.WARN
+                else -> CheckChipIcon.WARNING to CheckChipTone.WARN
+            }
+            val outerVerdict = ScanVerdicts.combine(result.services)
+            val text = if (outerVerdict != verdict && result.flaggedInner.any { it.verdict == verdict }) {
+                "${verdict.label} · inner file"
+            } else {
+                joinWithCounts(verdict.label, result.services)
+            }
             return CheckChip(
-                service = service,
-                icon = CheckChipIcon.SPINNER,
-                tone = CheckChipTone.RUNNING,
-                text = "Analysis running",
+                service = null,
+                icon = icon,
+                tone = tone,
+                text = text,
                 action = CheckChipAction.SHOW_RESULT,
             )
         }
 
-        // 2. s.error != null
-        val error = serviceResult?.error
-        if (error != null) {
-            return when (error) {
-                ScanError.OFFLINE, ScanError.OTHER -> CheckChip(
-                    service = service,
+        // 2. Pending upload analysis or inner archive scan running.
+        if (result.pending.isNotEmpty() || result.innerChecking) {
+            val text = if (result.pending.isEmpty() && result.innerChecking) {
+                "Checking inside"
+            } else {
+                "Analysis running"
+            }
+            return CheckChip(
+                service = null,
+                icon = CheckChipIcon.SPINNER,
+                tone = CheckChipTone.RUNNING,
+                text = text,
+                action = CheckChipAction.SHOW_RESULT,
+            )
+        }
+
+        // 3. No flags.
+        if (verdict == ScanVerdict.NO_FLAGS) {
+            return CheckChip(
+                service = null,
+                icon = CheckChipIcon.SHIELD_CHECK,
+                tone = CheckChipTone.OK,
+                text = joinWithCounts("No flags", result.services),
+                action = CheckChipAction.SHOW_RESULT,
+            )
+        }
+
+        // 4. All UNKNOWN: surface errors first, otherwise offer upload or plain Unknown.
+        val errors = result.services.mapNotNull { it.error }
+        if (errors.isNotEmpty()) {
+            return if (errors.any { it == ScanError.OFFLINE || it == ScanError.OTHER }) {
+                CheckChip(
+                    service = null,
                     icon = CheckChipIcon.CLOUD_OFF,
                     tone = CheckChipTone.NEUTRAL,
                     text = "Retry",
                     action = CheckChipAction.RETRY,
                 )
-                ScanError.BAD_KEY -> CheckChip(
-                    service = service,
+            } else {
+                val text = when (errors.first()) {
+                    ScanError.BAD_KEY -> "Key problem"
+                    ScanError.LIMIT -> "Limit reached"
+                    ScanError.TOO_BIG -> "Too big"
+                    ScanError.OFFLINE, ScanError.OTHER -> "Retry"
+                }
+                CheckChip(
+                    service = null,
                     icon = CheckChipIcon.CLOUD_OFF,
                     tone = CheckChipTone.NEUTRAL,
-                    text = "Key problem",
-                    action = CheckChipAction.SHOW_RESULT,
-                )
-                ScanError.LIMIT -> CheckChip(
-                    service = service,
-                    icon = CheckChipIcon.CLOUD_OFF,
-                    tone = CheckChipTone.NEUTRAL,
-                    text = "Limit reached",
-                    action = CheckChipAction.SHOW_RESULT,
-                )
-                ScanError.TOO_BIG -> CheckChip(
-                    service = service,
-                    icon = CheckChipIcon.CLOUD_OFF,
-                    tone = CheckChipTone.NEUTRAL,
-                    text = "Too big",
+                    text = text,
                     action = CheckChipAction.SHOW_RESULT,
                 )
             }
         }
 
-        // 3. verdict == NO_FLAGS, SUSPICIOUS, DANGEROUS
-        val verdict = serviceResult?.verdict ?: ScanVerdict.UNKNOWN
-        when (verdict) {
-            ScanVerdict.NO_FLAGS, ScanVerdict.SUSPICIOUS, ScanVerdict.DANGEROUS -> {
-                val (icon, tone) = when (verdict) {
-                    ScanVerdict.NO_FLAGS -> CheckChipIcon.SHIELD_CHECK to CheckChipTone.OK
-                    ScanVerdict.SUSPICIOUS -> CheckChipIcon.WARNING to CheckChipTone.WARN
-                    ScanVerdict.DANGEROUS -> CheckChipIcon.SHIELD_X to CheckChipTone.DANGER
-                }
-                val text = if (serviceResult?.flagged != null && serviceResult.engines != null && serviceResult.engines > 0) {
-                    "${serviceResult.flagged}/${serviceResult.engines}"
-                } else {
-                    verdict.label
-                }
-                return CheckChip(
-                    service = service,
-                    icon = icon,
-                    tone = tone,
-                    text = text,
-                    action = CheckChipAction.SHOW_RESULT,
-                )
-            }
-            ScanVerdict.UNKNOWN -> {
-                // 4. verdict == UNKNOWN (error is null here)
-                val isReady = service in readyServices
-                return when {
-                    isReady && fileSize > 0 && fileSize > maxUploadBytes(service) -> {
-                        CheckChip(
-                            service = service,
-                            icon = CheckChipIcon.SHIELD_UNKNOWN,
-                            tone = CheckChipTone.NEUTRAL,
-                            text = "Unknown · too big",
-                            action = CheckChipAction.TOO_BIG,
-                        )
-                    }
-                    isReady -> {
-                        CheckChip(
-                            service = service,
-                            icon = CheckChipIcon.SHIELD_UNKNOWN,
-                            tone = CheckChipTone.NEUTRAL,
-                            text = "Unknown · Upload",
-                            action = CheckChipAction.UPLOAD,
-                        )
-                    }
-                    else -> {
-                        CheckChip(
-                            service = service,
-                            icon = CheckChipIcon.SHIELD_UNKNOWN,
-                            tone = CheckChipTone.NEUTRAL,
-                            text = "Unknown",
-                            action = CheckChipAction.SHOW_RESULT,
-                        )
-                    }
-                }
-            }
+        val canUpload = CheckPolicy.uploadService(
+            check = result,
+            readyServices = readyServices,
+            checking = false,
+            riskyOrUnlisted = false,
+        ) != null
+        return if (canUpload) {
+            CheckChip(
+                service = null,
+                icon = CheckChipIcon.SHIELD_UNKNOWN,
+                tone = CheckChipTone.NEUTRAL,
+                text = "Unknown · Upload",
+                action = CheckChipAction.UPLOAD,
+            )
+        } else {
+            CheckChip(
+                service = null,
+                icon = CheckChipIcon.SHIELD_UNKNOWN,
+                tone = CheckChipTone.NEUTRAL,
+                text = "Unknown",
+                action = CheckChipAction.SHOW_RESULT,
+            )
         }
+    }
+
+    private fun joinWithCounts(prefix: String, services: List<ServiceResult>): String {
+        val parts = services
+            .filter { it.error == null && it.verdict != ScanVerdict.UNKNOWN }
+            .map { s ->
+                val shortName = when (s.service) {
+                    ScanService.VIRUSTOTAL -> "VT"
+                    ScanService.HYBRID_ANALYSIS -> "HA"
+                }
+                val detail = if (s.flagged != null && s.engines != null && s.engines > 0) {
+                    "${s.flagged}/${s.engines}"
+                } else {
+                    s.verdict.label.lowercase()
+                }
+                "$shortName $detail"
+            }
+        return if (parts.isEmpty()) prefix else "$prefix · ${parts.joinToString(" · ")}"
     }
 }
 
@@ -272,7 +267,7 @@ private fun CheckChipItem(
             }
             Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = "${chip.service.label} · ${chip.text}",
+                text = chip.service?.let { "${it.label} · ${chip.text}" } ?: chip.text,
                 style = MaterialTheme.typography.labelMedium,
                 color = contentColor,
                 maxLines = 1,

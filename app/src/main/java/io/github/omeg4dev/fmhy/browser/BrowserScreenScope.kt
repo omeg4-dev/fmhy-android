@@ -115,6 +115,7 @@ internal data class BrowserScreenScope(
     val updatePrefsRef: State<UpdatePrefs>,
     val showKeyPromptDialogRef: MutableState<Boolean>,
     val redirectWarningEventRef: MutableState<DownloadEvent.RedirectWarning?>,
+    val autoUploadConsentEventRef: MutableState<DownloadEvent.AutoUploadConsentNeeded?>,
     val notificationPermissionLauncher: ActivityResultLauncher<String>,
     val notificationPermissionRequestedThisSessionRef: MutableState<Boolean>,
     val pendingDownload: DownloadOffer?,
@@ -185,6 +186,7 @@ internal data class BrowserScreenScope(
     val updatePrefs: UpdatePrefs by updatePrefsRef
     var showKeyPromptDialog: Boolean by showKeyPromptDialogRef
     var redirectWarningEvent: DownloadEvent.RedirectWarning? by redirectWarningEventRef
+    var autoUploadConsentEvent: DownloadEvent.AutoUploadConsentNeeded? by autoUploadConsentEventRef
     var notificationPermissionRequestedThisSession: Boolean by notificationPermissionRequestedThisSessionRef
     var offerAccepted: Boolean by offerAcceptedRef
     val bookmarkList: List<Bookmark> by bookmarkListRef

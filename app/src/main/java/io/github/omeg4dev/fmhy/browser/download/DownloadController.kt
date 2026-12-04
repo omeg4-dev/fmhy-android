@@ -46,12 +46,14 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 sealed interface DownloadEvent {
     data object KeyPromptNeeded : DownloadEvent
     data class RedirectWarning(val id: Long, val fromHost: String, val flag: HopFlag) : DownloadEvent
+    data class AutoUploadConsentNeeded(val id: Long, val service: ScanService) : DownloadEvent
 }
 
 data class NewDownload(
@@ -94,6 +96,7 @@ class DownloadController(
     val events: SharedFlow<DownloadEvent> = _events.asSharedFlow()
 
     private val checkJobs = ConcurrentHashMap<Long, Job>()
+    private val consentAsked = AtomicBoolean(false)
 
     private val client: OkHttpClient = baseClient.newBuilder()
         .cache(null)
@@ -429,43 +432,17 @@ class DownloadController(
         }
     }
 
-    /** FINISHED entry: fingerprint the saved file and look it up (never uploads). */
+    /** FINISHED entry: fingerprint the saved file, look it up, check inner archive entries, and run auto-upload policy. */
     fun checkFile(id: Long, services: List<ScanService>) {
         val item = _items.value.firstOrNull { it.id == id } ?: return
         if (item.status != DownloadStatus.FINISHED) return
         if (item.checking) return
-        val uriStr = item.fileUri
-        if (uriStr.isNullOrBlank()) {
+        val source = sourceFor(item)
+        if (source == null) {
             _notices.tryEmit("File not found")
             return
         }
-        val uri = try {
-            Uri.parse(uriStr)
-        } catch (_: Exception) {
-            _notices.tryEmit("File not found")
-            return
-        }
-        edit(id) { it.copy(checking = true) }
-        val job = scope.launch(Dispatchers.IO) {
-            try {
-                val source = CheckSource.OfUri(context, uri, item.fileName, item.totalBytes)
-                val sha = checks.fingerprint(source)
-                val result = checks.checkFile(sha, services)
-                edit(id) { it.copy(check = result, checking = false) }?.let { persist(it) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: FileNotFoundException) {
-                edit(id) { it.copy(checking = false) }
-                _notices.tryEmit("File not found")
-            } catch (e: Exception) {
-                edit(id) { it.copy(checking = false) }
-                _notices.tryEmit("Couldn't check the file")
-            } finally {
-                checkJobs.remove(id)
-                edit(id) { if (it.checking) it.copy(checking = false) else it }
-            }
-        }
-        checkJobs[id] = job
+        runCheckJob(id, source, services, transitionToAwaitingDecision = false)
     }
 
     /** AWAITING_DECISION entry: fingerprint the held part file and look it up again. */
@@ -486,24 +463,62 @@ class DownloadController(
             _notices.tryEmit("File not found")
             return
         }
+        val source = CheckSource.OfFile(part, item.fileName)
+        runCheckJob(id, source, services, transitionToAwaitingDecision = transitionToAwaitingDecision)
+    }
+
+    private fun runCheckJob(
+        id: Long,
+        source: CheckSource,
+        services: List<ScanService>,
+        transitionToAwaitingDecision: Boolean,
+    ) {
         edit(id) { it.copy(checking = true) }
+        val targetStatus = if (transitionToAwaitingDecision) DownloadStatus.AWAITING_DECISION else null
         val job = scope.launch(Dispatchers.IO) {
             try {
-                val source = CheckSource.OfFile(part, item.fileName)
                 val sha = checks.fingerprint(source)
-                val result = checks.checkFile(sha, services)
-                val targetStatus = if (transitionToAwaitingDecision) DownloadStatus.AWAITING_DECISION else null
-                edit(id) { current ->
+                var result = checks.checkFile(sha, services)
+                if (CheckPolicy.shouldLookInside(source.fileName, result, services)) {
+                    edit(id) { it.copy(check = result) }?.let { persist(it) }
+                    result = checks.checkInner(source, result, services) { partial ->
+                        edit(id) { it.copy(check = partial) }
+                    }
+                }
+                val updatedItem = edit(id) { current ->
                     current.copy(
                         status = targetStatus ?: current.status,
                         check = result,
                         checking = false,
                     )
-                }?.let { persist(it) }
+                }
+                updatedItem?.let { persist(it) }
+                if (updatedItem != null) {
+                    val fileSize = sourceSizeFor(updatedItem, source)
+                    when (
+                        val decision = CheckPolicy.autoUpload(
+                            fileName = updatedItem.fileName,
+                            fileSize = fileSize,
+                            check = result,
+                            prefs = checks.prefs.value,
+                            maxUploadBytes = { checks.client(it).maxUploadBytes },
+                        )
+                    ) {
+                        is AutoUpload.Upload -> {
+                            performUpload(id, source, decision.services)
+                        }
+                        is AutoUpload.AskConsent -> {
+                            val candidate = services.firstOrNull()
+                            if (candidate != null && consentAsked.compareAndSet(false, true)) {
+                                _events.tryEmit(DownloadEvent.AutoUploadConsentNeeded(id, candidate))
+                            }
+                        }
+                        is AutoUpload.None -> Unit
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: FileNotFoundException) {
-                val targetStatus = if (transitionToAwaitingDecision) DownloadStatus.AWAITING_DECISION else null
                 edit(id) { current ->
                     current.copy(
                         status = targetStatus ?: current.status,
@@ -512,7 +527,6 @@ class DownloadController(
                 }?.let { persist(it) }
                 _notices.tryEmit("File not found")
             } catch (e: Exception) {
-                val targetStatus = if (transitionToAwaitingDecision) DownloadStatus.AWAITING_DECISION else null
                 edit(id) { current ->
                     current.copy(
                         status = targetStatus ?: current.status,
@@ -528,23 +542,74 @@ class DownloadController(
         checkJobs[id] = job
     }
 
+    /** Records the user's one-time auto-upload choice and uploads [id] right away if they agreed. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun autoUploadConsent(id: Long, agreed: Boolean) {
+        _events.resetReplayCache()
+        scope.launch(Dispatchers.IO) {
+            try {
+                settings.updateCheckPrefs { it.copy(autoUploadAsked = true, autoUpload = agreed) }
+            } catch (_: Throwable) {
+                return@launch
+            }
+            if (!agreed) return@launch
+            val item = _items.value.firstOrNull { it.id == id } ?: return@launch
+            val check = item.check ?: return@launch
+            val source = sourceFor(item) ?: return@launch
+            val updatedPrefs = checks.prefs.value.copy(autoUploadAsked = true, autoUpload = true)
+            val fileSize = sourceSizeFor(item, source)
+            val decision = CheckPolicy.autoUpload(
+                fileName = item.fileName,
+                fileSize = fileSize,
+                check = check,
+                prefs = updatedPrefs,
+                maxUploadBytes = { checks.client(it).maxUploadBytes },
+            )
+            if (decision is AutoUpload.Upload) {
+                val job = scope.launch(Dispatchers.IO) {
+                    try {
+                        performUpload(id, source, decision.services)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: FileNotFoundException) {
+                        _notices.tryEmit("File not found")
+                    } catch (_: Exception) {
+                        _notices.tryEmit("Couldn't check the file")
+                    } finally {
+                        checkJobs.remove(id)
+                    }
+                }
+                checkJobs[id] = job
+            }
+        }
+    }
+
+    private fun sourceSizeFor(item: DownloadItem, source: CheckSource): Long =
+        source.size.takeIf { it > 0 }
+            ?: if (item.totalBytes > 0) item.totalBytes else item.downloadedBytes
+
+    private fun sourceFor(item: DownloadItem): CheckSource? = when (item.status) {
+        DownloadStatus.FINISHED -> {
+            val uriStr = item.fileUri
+            if (uriStr.isNullOrBlank()) {
+                null
+            } else {
+                val uri = try { Uri.parse(uriStr) } catch (_: Exception) { null }
+                uri?.let { CheckSource.OfUri(context, it, item.fileName, item.totalBytes) }
+            }
+        }
+        DownloadStatus.AWAITING_DECISION, DownloadStatus.CHECKING -> {
+            val part = storage.partFile(item.id)
+            if (!part.exists()) null else CheckSource.OfFile(part, item.fileName)
+        }
+        else -> null
+    }
+
     /** Fingerprint only (for "open the website" without a key). Returns the stored sha256 if the entry has one. */
     suspend fun fingerprintOf(id: Long): String? = withContext(Dispatchers.IO) {
         val item = _items.value.firstOrNull { it.id == id } ?: return@withContext null
         item.check?.sha256?.let { return@withContext it }
-        val source = when (item.status) {
-            DownloadStatus.FINISHED -> {
-                val uriStr = item.fileUri ?: return@withContext null
-                val uri = try { Uri.parse(uriStr) } catch (_: Exception) { return@withContext null }
-                CheckSource.OfUri(context, uri, item.fileName, item.totalBytes)
-            }
-            DownloadStatus.AWAITING_DECISION, DownloadStatus.CHECKING -> {
-                val part = storage.partFile(id)
-                if (!part.exists()) return@withContext null
-                CheckSource.OfFile(part, item.fileName)
-            }
-            else -> return@withContext null
-        }
+        val source = sourceFor(item) ?: return@withContext null
         try {
             checks.fingerprint(source)
         } catch (_: Exception) {
@@ -556,42 +621,14 @@ class DownloadController(
     fun upload(id: Long, service: ScanService) {
         val item = _items.value.firstOrNull { it.id == id } ?: return
         if (item.status != DownloadStatus.FINISHED && item.status != DownloadStatus.AWAITING_DECISION) return
-        val source = when (item.status) {
-            DownloadStatus.FINISHED -> {
-                val uriStr = item.fileUri
-                if (uriStr.isNullOrBlank()) {
-                    _notices.tryEmit("File not found")
-                    return
-                }
-                val uri = try { Uri.parse(uriStr) } catch (_: Exception) {
-                    _notices.tryEmit("File not found")
-                    return
-                }
-                CheckSource.OfUri(context, uri, item.fileName, item.totalBytes)
-            }
-            DownloadStatus.AWAITING_DECISION -> {
-                val part = storage.partFile(id)
-                if (!part.exists()) {
-                    _notices.tryEmit("File not found")
-                    return
-                }
-                CheckSource.OfFile(part, item.fileName)
-            }
-            else -> return
+        val source = sourceFor(item)
+        if (source == null) {
+            _notices.tryEmit("File not found")
+            return
         }
         val job = scope.launch(Dispatchers.IO) {
             try {
-                val sha = item.check?.sha256 ?: checks.fingerprint(source)
-                val result = checks.upload(source, sha, service, item.check)
-                val updated = edit(id) { it.copy(check = result) }
-                updated?.let { persist(it) }
-                if (result.isRunning) {
-                    val final = checks.awaitPending(result)
-                    val finalUpdated = edit(id) { it.copy(check = final) }
-                    finalUpdated?.let { persist(it) }
-                    val notifName = if (item.isPrivate) null else item.fileName
-                    checks.notifyAnalysisDone(notificationId(id), notifName, final)
-                }
+                performUpload(id, source, listOf(service))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: FileNotFoundException) {
@@ -603,6 +640,26 @@ class DownloadController(
             }
         }
         checkJobs[id] = job
+    }
+
+    /** Uploads [source] to every service in [services] first, then waits once for all analyses and notifies. */
+    private suspend fun performUpload(id: Long, source: CheckSource, services: List<ScanService>) {
+        val item = _items.value.firstOrNull { it.id == id } ?: return
+        val sha = item.check?.sha256 ?: checks.fingerprint(source)
+        var result: ScanResult? = item.check
+        for (service in services) {
+            val uploaded = checks.upload(source, sha, service, result)
+            result = uploaded
+            edit(id) { it.copy(check = uploaded) }?.let { persist(it) }
+        }
+        val current = result ?: return
+        if (current.isRunning) {
+            val final = checks.awaitPending(current)
+            val finalUpdated = edit(id) { it.copy(check = final) }
+            finalUpdated?.let { persist(it) }
+            val notifName = if (item.isPrivate) null else item.fileName
+            checks.notifyAnalysisDone(notificationId(id), notifName, final)
+        }
     }
 
     /** AWAITING_DECISION → move the held file to the download folder → FINISHED (keeps `check`). */

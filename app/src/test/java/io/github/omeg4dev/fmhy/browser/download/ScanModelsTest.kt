@@ -178,4 +178,103 @@ class ScanModelsTest {
             ScanText.error(ScanService.VIRUSTOTAL, ScanError.OTHER),
         )
     }
+
+    @Test
+    fun testInnerResultRoundTripAndTransientInnerChecking() {
+        val original = ScanResult(
+            kind = ScanKind.FILE,
+            sha256 = "outer-sha",
+            services = listOf(ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.UNKNOWN)),
+            checkedAt = 1700000000000L,
+            inner = listOf(
+                InnerResult(
+                    name = "classes.dex",
+                    sha256 = "dex-sha",
+                    services = listOf(ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.NO_FLAGS, 0, 70)),
+                ),
+                InnerResult(
+                    name = "assets/payload.exe",
+                    sha256 = "exe-sha",
+                    services = listOf(ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.DANGEROUS, 5, 70)),
+                ),
+                InnerResult(
+                    name = "lib/arm64/libx.so",
+                    sha256 = "so-sha",
+                    services = listOf(ServiceResult(ScanService.HYBRID_ANALYSIS, ScanVerdict.SUSPICIOUS)),
+                ),
+            ),
+            innerIncomplete = true,
+            innerChecking = true,
+        )
+
+        val json = original.toJson()
+        assertFalse(json.contains("innerChecking"))
+        val restored = ScanResult.fromJson(json)
+        assertNotNull(restored)
+        assertEquals(original.copy(innerChecking = false), restored)
+        assertFalse(restored!!.innerChecking)
+        assertTrue(restored.innerIncomplete)
+        assertEquals(ScanVerdict.DANGEROUS, restored.verdict)
+        assertEquals(listOf("assets/payload.exe", "lib/arm64/libx.so"), restored.flaggedInner.map { it.name })
+    }
+
+    @Test
+    fun testLegacyJsonWithoutInnerFieldsStillParses() {
+        val legacyJson = """
+            {
+                "kind": "FILE",
+                "sha256": "abc123",
+                "services": [
+                    {
+                        "service": "VIRUSTOTAL",
+                        "verdict": "NO_FLAGS",
+                        "flagged": 0,
+                        "engines": 70
+                    }
+                ],
+                "checkedAt": 12345,
+                "pending": []
+            }
+        """.trimIndent()
+
+        val parsed = ScanResult.fromJson(legacyJson)
+        assertNotNull(parsed)
+        assertTrue(parsed!!.inner.isEmpty())
+        assertFalse(parsed.innerIncomplete)
+        assertFalse(parsed.innerChecking)
+        assertEquals(ScanVerdict.NO_FLAGS, parsed.verdict)
+    }
+
+    @Test
+    fun testInnerVerdictCombinationIgnoresUnknownUnlessAllUnknown() {
+        val innerClean = InnerResult("a.dex", "1", listOf(ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.NO_FLAGS)))
+        val innerUnknown = InnerResult("b.dex", "2", listOf(ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.UNKNOWN)))
+        val innerSuspicious = InnerResult("c.exe", "3", listOf(ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.SUSPICIOUS)))
+        val innerDangerous = InnerResult("d.exe", "4", listOf(ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.DANGEROUS)))
+
+        val allUnknown = ScanResult(
+            kind = ScanKind.FILE,
+            sha256 = "s",
+            services = listOf(ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.UNKNOWN)),
+            checkedAt = 1L,
+            inner = listOf(innerUnknown),
+        )
+        assertEquals(ScanVerdict.UNKNOWN, allUnknown.verdict)
+
+        val outerUnknownInnerClean = allUnknown.copy(inner = listOf(innerUnknown, innerClean))
+        assertEquals(ScanVerdict.NO_FLAGS, outerUnknownInnerClean.verdict)
+
+        val outerCleanInnerSuspicious = ScanResult(
+            kind = ScanKind.FILE,
+            sha256 = "s",
+            services = listOf(ServiceResult(ScanService.VIRUSTOTAL, ScanVerdict.NO_FLAGS)),
+            checkedAt = 1L,
+            inner = listOf(innerClean, innerSuspicious),
+        )
+        assertEquals(ScanVerdict.SUSPICIOUS, outerCleanInnerSuspicious.verdict)
+
+        val mixedFlagged = outerCleanInnerSuspicious.copy(inner = listOf(innerSuspicious, innerDangerous))
+        assertEquals(ScanVerdict.DANGEROUS, mixedFlagged.verdict)
+        assertEquals(listOf("d.exe", "c.exe"), mixedFlagged.flaggedInner.map { it.name })
+    }
 }

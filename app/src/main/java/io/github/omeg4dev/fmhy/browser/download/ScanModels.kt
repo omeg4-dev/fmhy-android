@@ -75,32 +75,46 @@ data class PendingAnalysis(
     val startedAt: Long,
 )
 
+data class InnerResult(
+    val name: String,
+    val sha256: String,
+    val services: List<ServiceResult>,
+) {
+    val verdict: ScanVerdict get() = ScanVerdicts.combine(services)
+}
+
 data class ScanResult(
     val kind: ScanKind,
     val sha256: String?,
     val services: List<ServiceResult>,
     val checkedAt: Long,
     val pending: List<PendingAnalysis> = emptyList(),
+    val inner: List<InnerResult> = emptyList(),
+    val innerIncomplete: Boolean = false,
+    val innerChecking: Boolean = false,
 ) {
-    val verdict: ScanVerdict get() = ScanVerdicts.combine(services)
+    val verdict: ScanVerdict
+        get() {
+            var worst = ScanVerdicts.combine(services)
+            for (item in inner) {
+                val v = item.verdict
+                if (v.rank > worst.rank) worst = v
+            }
+            return worst
+        }
+
+    val flaggedInner: List<InnerResult>
+        get() = inner
+            .filter { it.verdict == ScanVerdict.SUSPICIOUS || it.verdict == ScanVerdict.DANGEROUS }
+            .sortedByDescending { it.verdict.rank }
+
     val isRunning: Boolean get() = pending.isNotEmpty()
 
     fun toJson(): String {
         val dto = ScanResultDto(
             kind = kind.name,
             sha256 = sha256,
-            services = services.map { s ->
-                ServiceResultDto(
-                    service = s.service.name,
-                    verdict = s.verdict.name,
-                    flagged = s.flagged,
-                    engines = s.engines,
-                    detail = s.detail,
-                    scannedAt = s.scannedAt,
-                    reportUrl = s.reportUrl,
-                    error = s.error?.name,
-                )
-            },
+            services = services.map { it.toDto() },
             checkedAt = checkedAt,
             pending = pending.map { p ->
                 PendingAnalysisDto(
@@ -109,6 +123,14 @@ data class ScanResult(
                     startedAt = p.startedAt,
                 )
             },
+            inner = inner.map { item ->
+                InnerResultDto(
+                    name = item.name,
+                    sha256 = item.sha256,
+                    services = item.services.map { it.toDto() },
+                )
+            },
+            innerIncomplete = innerIncomplete,
         )
         return jsonCodec.encodeToString(ScanResultDto.serializer(), dto)
     }
@@ -120,6 +142,47 @@ data class ScanResult(
             explicitNulls = false
         }
 
+        private fun ServiceResult.toDto() = ServiceResultDto(
+            service = service.name,
+            verdict = verdict.name,
+            flagged = flagged,
+            engines = engines,
+            detail = detail,
+            scannedAt = scannedAt,
+            reportUrl = reportUrl,
+            error = error?.name,
+        )
+
+        private fun ServiceResultDto.toModel(): ServiceResult? {
+            val service = try {
+                ScanService.valueOf(service)
+            } catch (_: Exception) {
+                return null
+            }
+            val verdict = try {
+                ScanVerdict.valueOf(verdict)
+            } catch (_: Exception) {
+                return null
+            }
+            val error = error?.let {
+                try {
+                    ScanError.valueOf(it)
+                } catch (_: Exception) {
+                    return null
+                }
+            }
+            return ServiceResult(
+                service = service,
+                verdict = verdict,
+                flagged = flagged,
+                engines = engines,
+                detail = detail,
+                scannedAt = scannedAt,
+                reportUrl = reportUrl,
+                error = error,
+            )
+        }
+
         fun fromJson(json: String?): ScanResult? {
             if (json.isNullOrBlank()) return null
             return try {
@@ -129,35 +192,7 @@ data class ScanResult(
                 } catch (_: Exception) {
                     return null
                 }
-                val validServices = dto.services.mapNotNull { s ->
-                    val service = try {
-                        ScanService.valueOf(s.service)
-                    } catch (_: Exception) {
-                        return@mapNotNull null
-                    }
-                    val verdict = try {
-                        ScanVerdict.valueOf(s.verdict)
-                    } catch (_: Exception) {
-                        return@mapNotNull null
-                    }
-                    val error = s.error?.let {
-                        try {
-                            ScanError.valueOf(it)
-                        } catch (_: Exception) {
-                            return@mapNotNull null
-                        }
-                    }
-                    ServiceResult(
-                        service = service,
-                        verdict = verdict,
-                        flagged = s.flagged,
-                        engines = s.engines,
-                        detail = s.detail,
-                        scannedAt = s.scannedAt,
-                        reportUrl = s.reportUrl,
-                        error = error,
-                    )
-                }
+                val validServices = dto.services.mapNotNull { it.toModel() }
                 val validPending = dto.pending.mapNotNull { p ->
                     val service = try {
                         ScanService.valueOf(p.service)
@@ -170,12 +205,22 @@ data class ScanResult(
                         startedAt = p.startedAt,
                     )
                 }
+                val validInner = dto.inner.map { item ->
+                    InnerResult(
+                        name = item.name,
+                        sha256 = item.sha256,
+                        services = item.services.mapNotNull { it.toModel() },
+                    )
+                }
                 ScanResult(
                     kind = kind,
                     sha256 = dto.sha256,
                     services = validServices,
                     checkedAt = dto.checkedAt,
                     pending = validPending,
+                    inner = validInner,
+                    innerIncomplete = dto.innerIncomplete,
+                    innerChecking = false,
                 )
             } catch (_: Throwable) {
                 null
@@ -191,6 +236,15 @@ private data class ScanResultDto(
     val services: List<ServiceResultDto> = emptyList(),
     val checkedAt: Long,
     val pending: List<PendingAnalysisDto> = emptyList(),
+    val inner: List<InnerResultDto> = emptyList(),
+    val innerIncomplete: Boolean = false,
+)
+
+@Serializable
+private data class InnerResultDto(
+    val name: String,
+    val sha256: String,
+    val services: List<ServiceResultDto> = emptyList(),
 )
 
 @Serializable

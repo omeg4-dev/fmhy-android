@@ -229,6 +229,9 @@ data class CheckPrefs(
     val hybridKey: String = "",
     val holdUntilChecked: Boolean = false,
     val autoCheckRisky: Boolean = true,
+    val checkAllDownloads: Boolean = false,
+    val autoUpload: Boolean = false,
+    val autoUploadAsked: Boolean = false,
     /** The one-time "set up a key" prompt for automatic checks was shown. */
     val keyPromptShown: Boolean = false,
     /** The one-time explanation of what checks send was shown. */

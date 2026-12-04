@@ -108,6 +108,7 @@ internal object SettingsBackup {
         SettingsKeys.KEY_SCREEN_SWIPE_HINT_SHOWN,
         SettingsKeys.KEY_CHECK_VT_KEY,
         SettingsKeys.KEY_CHECK_HA_KEY,
+        SettingsKeys.KEY_CHECK_AUTO_UPLOAD_ASKED,
         SettingsKeys.KEY_CHECK_KEY_PROMPT_SHOWN,
         SettingsKeys.KEY_CHECK_EXPLAIN_SHOWN,
         SettingsKeys.KEY_UPDATE_LAST_CHECK_MS,
@@ -260,6 +261,8 @@ internal object SettingsBackup {
         KeySpec.Bool(SettingsKeys.KEY_CHECK_HA_ON),
         KeySpec.Bool(SettingsKeys.KEY_CHECK_HOLD),
         KeySpec.Bool(SettingsKeys.KEY_CHECK_AUTO_RISKY),
+        KeySpec.Bool(SettingsKeys.KEY_CHECK_ALL_DOWNLOADS),
+        KeySpec.Bool(SettingsKeys.KEY_CHECK_AUTO_UPLOAD),
         KeySpec.Bool(SettingsKeys.KEY_CHECK_FMHY_DOWNLOAD_STATUS),
     )
 

@@ -426,6 +426,20 @@ object SettingsCatalog {
         description = "Send hashes of APKs, EXEs and scripts to the checks you turned on",
         keywords = listOf("check", "risky", "apk", "exe", "automatic", "scan"),
     )
+    val downloadsCheckAllDownloads = SettingEntry(
+        id = "downloads.check_all_downloads",
+        page = SettingsPage.DOWNLOADS,
+        title = "Check all downloads",
+        description = "Also check documents, images and other files, not only apps",
+        keywords = listOf("check", "all", "every", "downloads", "files", "automatic", "scan"),
+    )
+    val downloadsAutoUpload = SettingEntry(
+        id = "downloads.auto_upload",
+        page = SettingsPage.DOWNLOADS,
+        title = "Upload unknown files",
+        description = "Upload apps, programs and archives no service knows yet",
+        keywords = listOf("upload", "unknown", "automatic", "scan", "apk", "archive"),
+    )
     val downloadsHoldUntilChecked = SettingEntry(
         id = "downloads.hold_until_checked",
         page = SettingsPage.DOWNLOADS,
@@ -978,6 +992,8 @@ object SettingsCatalog {
         downloadsHybridAnalysis,
         downloadsHybridAnalysisKey,
         downloadsCheckRiskyFiles,
+        downloadsCheckAllDownloads,
+        downloadsAutoUpload,
         downloadsHoldUntilChecked,
         protectionWarnRiskyDownloads,
         protectionForgetVtChecks,

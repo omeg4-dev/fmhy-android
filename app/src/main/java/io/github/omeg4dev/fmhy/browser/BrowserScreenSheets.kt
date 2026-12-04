@@ -15,6 +15,7 @@ import io.github.omeg4dev.fmhy.browser.adblock.AllowRule
 import io.github.omeg4dev.fmhy.browser.download.CheckPolicy
 import io.github.omeg4dev.fmhy.browser.download.DownloadRequest
 import io.github.omeg4dev.fmhy.browser.download.DownloadsSheet
+import io.github.omeg4dev.fmhy.browser.download.AutoUploadConsentDialog
 import io.github.omeg4dev.fmhy.browser.download.KeyPromptDialog
 import io.github.omeg4dev.fmhy.browser.download.RedirectWarningText
 import io.github.omeg4dev.fmhy.browser.download.ScanService
@@ -291,6 +292,19 @@ internal fun BrowserScreenScope.BrowserScreenSheets() {
             },
             onNotNow = {
                 showKeyPromptDialog = false
+            },
+        )
+    }
+
+    autoUploadConsentEvent?.let { consent ->
+        AutoUploadConsentDialog(
+            onAgree = {
+                autoUploadConsentEvent = null
+                downloadController.autoUploadConsent(consent.id, true)
+            },
+            onDecline = {
+                autoUploadConsentEvent = null
+                downloadController.autoUploadConsent(consent.id, false)
             },
         )
     }

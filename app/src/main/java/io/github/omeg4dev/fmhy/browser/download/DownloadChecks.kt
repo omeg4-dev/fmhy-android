@@ -16,8 +16,13 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +60,9 @@ class DownloadChecks(
     private val settings: SettingsRepository,
     private val clock: () -> Long = System::currentTimeMillis,
     private val linkPollDelayMs: Long = 5_000L,
+    private val vtSpacingMs: Long = 15_000L,
+    private val vtLimitWaitMs: Long = 60_000L,
+    private val clientFor: ((ScanService) -> ScanClient)? = null,
 ) {
     val prefs: StateFlow<CheckPrefs> = settings.checkPrefs.stateIn(
         scope,
@@ -78,23 +86,22 @@ class DownloadChecks(
         )
     }
 
-    fun client(service: ScanService): ScanClient = when (service) {
+    private val runner by lazy {
+        ScanRunner(
+            clientFor = ::client,
+            clock = clock,
+            vtSpacingMs = vtSpacingMs,
+            vtLimitWaitMs = vtLimitWaitMs,
+        )
+    }
+
+    fun client(service: ScanService): ScanClient = clientFor?.invoke(service) ?: when (service) {
         ScanService.VIRUSTOTAL -> vtClient
         ScanService.HYBRID_ANALYSIS -> haClient
     }
 
-    suspend fun checkLink(url: String, services: List<ScanService>): ScanResult {
-        val results = mutableListOf<ServiceResult>()
-        for (service in services) {
-            results.add(guarded(service) { client(service).lookupLink(url) } ?: failed(service, ScanError.OTHER))
-        }
-        return ScanResult(
-            kind = ScanKind.LINK,
-            sha256 = null,
-            services = results,
-            checkedAt = clock(),
-        )
-    }
+    suspend fun checkLink(url: String, services: List<ScanService>): ScanResult =
+        runner.checkLink(url, services)
 
     suspend fun fingerprint(source: CheckSource, onProgress: (Long) -> Unit = {}): String = withContext(Dispatchers.IO) {
         source.open().use { stream ->
@@ -107,18 +114,15 @@ class DownloadChecks(
         }
     }
 
-    suspend fun checkFile(sha256: String, services: List<ScanService>): ScanResult {
-        val results = mutableListOf<ServiceResult>()
-        for (service in services) {
-            results.add(guarded(service) { client(service).lookupFile(sha256) } ?: failed(service, ScanError.OTHER))
-        }
-        return ScanResult(
-            kind = ScanKind.FILE,
-            sha256 = sha256,
-            services = results,
-            checkedAt = clock(),
-        )
-    }
+    suspend fun checkFile(sha256: String, services: List<ScanService>): ScanResult =
+        runner.checkFile(sha256, services)
+
+    suspend fun checkInner(
+        source: CheckSource,
+        result: ScanResult,
+        services: List<ScanService>,
+        onUpdate: (ScanResult) -> Unit,
+    ): ScanResult = runner.checkInner(source::open, result, services, onUpdate)
 
     suspend fun upload(
         source: CheckSource,
@@ -129,6 +133,8 @@ class DownloadChecks(
         val existingServices = previous?.services?.filter { it.service != service } ?: emptyList()
         val existingPending = previous?.pending?.filter { it.service != service } ?: emptyList()
         val kind = previous?.kind ?: ScanKind.FILE
+        val existingInner = previous?.inner ?: emptyList()
+        val existingInnerIncomplete = previous?.innerIncomplete ?: false
 
         return try {
             debugLog("upload ${service.name} name=${source.fileName} size=${source.size}")
@@ -144,6 +150,8 @@ class DownloadChecks(
                 services = existingServices,
                 checkedAt = clock(),
                 pending = existingPending + pendingAnalysis,
+                inner = existingInner,
+                innerIncomplete = existingInnerIncomplete,
             )
         } catch (e: CancellationException) {
             throw e
@@ -160,6 +168,8 @@ class DownloadChecks(
                 services = existingServices + errResult,
                 checkedAt = clock(),
                 pending = existingPending,
+                inner = existingInner,
+                innerIncomplete = existingInnerIncomplete,
             )
         }
     }
@@ -301,6 +311,8 @@ class DownloadChecks(
     }
 
     /** Clients map HTTP and network failures themselves; anything else must not crash the app. */
+    // Clients map HTTP and network failures themselves; anything else must not crash the app.
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun guarded(service: ScanService, call: suspend () -> ServiceResult?): ServiceResult? = try {
         call()
     } catch (e: CancellationException) {
@@ -356,5 +368,136 @@ class DownloadChecks(
             val finalResult = awaitPending(result)
             notifyAnalysisDone(7900, fileName, finalResult)
         }
+    }
+}
+
+internal class ScanRunner(
+    private val clientFor: (ScanService) -> ScanClient,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val vtSpacingMs: Long = 15_000L,
+    private val vtLimitWaitMs: Long = 60_000L,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    suspend fun checkLink(url: String, services: List<ScanService>): ScanResult = ScanResult(
+        kind = ScanKind.LINK,
+        sha256 = null,
+        services = lookupParallel(services) { it.lookupLink(url) },
+        checkedAt = clock(),
+    )
+
+    suspend fun checkFile(sha256: String, services: List<ScanService>): ScanResult = ScanResult(
+        kind = ScanKind.FILE,
+        sha256 = sha256,
+        services = lookupParallel(services) { it.lookupFile(sha256) },
+        checkedAt = clock(),
+    )
+
+    suspend fun checkInner(
+        open: () -> InputStream,
+        result: ScanResult,
+        services: List<ScanService>,
+        onUpdate: (ScanResult) -> Unit,
+    ): ScanResult {
+        val listing = withContext(ioDispatcher) {
+            open().use { stream ->
+                ArchiveScan.list(stream, isActive = { coroutineContext.isActive })
+            }
+        }
+        val incomplete = listing.incomplete || listing.skipped > 0
+        onUpdate(result.copy(innerChecking = true))
+
+        val files = listing.files
+        if (files.isEmpty()) {
+            return result.copy(
+                inner = emptyList(),
+                innerIncomplete = incomplete,
+                innerChecking = false,
+            )
+        }
+
+        val accumulated = mutableListOf<InnerResult>()
+        coroutineScope {
+            val haDeferreds = if (ScanService.HYBRID_ANALYSIS in services) {
+                files.map { file ->
+                    async { lookupFile(ScanService.HYBRID_ANALYSIS, file.sha256) }
+                }
+            } else {
+                emptyList()
+            }
+
+            val vtDeferreds = if (ScanService.VIRUSTOTAL in services) {
+                List(files.size) { CompletableDeferred<ServiceResult>() }
+            } else {
+                emptyList()
+            }
+
+            if (ScanService.VIRUSTOTAL in services) {
+                launch {
+                    for ((index, file) in files.withIndex()) {
+                        if (index > 0 && vtSpacingMs > 0L) {
+                            delay(vtSpacingMs)
+                        }
+                        var vtRes = lookupFile(ScanService.VIRUSTOTAL, file.sha256)
+                        if (vtRes.error == ScanError.LIMIT) {
+                            if (vtLimitWaitMs > 0L) {
+                                delay(vtLimitWaitMs)
+                            }
+                            vtRes = lookupFile(ScanService.VIRUSTOTAL, file.sha256)
+                        }
+                        vtDeferreds[index].complete(vtRes)
+                    }
+                }
+            }
+
+            for ((index, file) in files.withIndex()) {
+                val serviceResults = services.map { service ->
+                    when (service) {
+                        ScanService.VIRUSTOTAL -> vtDeferreds[index].await()
+                        ScanService.HYBRID_ANALYSIS -> haDeferreds[index].await()
+                    }
+                }
+                accumulated.add(InnerResult(file.name, file.sha256, serviceResults))
+                onUpdate(result.copy(inner = accumulated.toList(), innerChecking = true))
+            }
+        }
+
+        return result.copy(
+            inner = accumulated.toList(),
+            innerIncomplete = incomplete,
+            innerChecking = false,
+        )
+    }
+
+    private suspend fun lookupParallel(
+        services: List<ScanService>,
+        call: suspend (ScanClient) -> ServiceResult,
+    ): List<ServiceResult> = coroutineScope {
+        services.map { service ->
+            async {
+                guarded(service) { call(clientFor(service)) } ?: failed(service, ScanError.OTHER)
+            }
+        }.awaitAll()
+    }
+
+    private suspend fun lookupFile(service: ScanService, sha256: String): ServiceResult =
+        guarded(service) { clientFor(service).lookupFile(sha256) } ?: failed(service, ScanError.OTHER)
+
+    // Clients map HTTP and network failures themselves; anything else must not crash the app.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun guarded(service: ScanService, call: suspend () -> ServiceResult?): ServiceResult? = try {
+        call()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        failed(service, errorOf(e))
+    }
+
+    private fun failed(service: ScanService, error: ScanError) =
+        ServiceResult(service = service, verdict = ScanVerdict.UNKNOWN, error = error)
+
+    private fun errorOf(e: Exception): ScanError = when (e) {
+        is ScanException -> e.error
+        is IllegalArgumentException -> ScanError.BAD_KEY
+        else -> ScanError.OTHER
     }
 }

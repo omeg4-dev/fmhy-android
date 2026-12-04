@@ -654,6 +654,30 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun testCheckPrefsAllDownloadsAndAutoUploadRoundTrip() = runTest {
+        val (repo, dataStore) = createRepository(this)
+
+        val defaults = repo.checkPrefs.first()
+        assertFalse(defaults.checkAllDownloads)
+        assertFalse(defaults.autoUpload)
+        assertFalse(defaults.autoUploadAsked)
+
+        repo.updateCheckPrefs {
+            it.copy(
+                checkAllDownloads = true,
+                autoUpload = true,
+                autoUploadAsked = true,
+            )
+        }
+
+        val restarted = DefaultSettingsRepository(dataStore)
+        val restored = restarted.checkPrefs.first()
+        assertTrue(restored.checkAllDownloads)
+        assertTrue(restored.autoUpload)
+        assertTrue(restored.autoUploadAsked)
+    }
+
+    @Test
     fun testWhatsNewFilterPrefsFreshDefaults() = runTest {
         val (repo, _) = createRepository(this)
         assertEquals(WhatsNewFilterPrefs(), repo.whatsNewFilterPrefs.first())

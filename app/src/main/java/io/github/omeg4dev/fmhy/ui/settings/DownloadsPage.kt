@@ -64,6 +64,8 @@ fun DownloadsPage(
     val eHybridAnalysis = SettingsCatalog.downloadsHybridAnalysis
     val eHybridAnalysisKey = SettingsCatalog.downloadsHybridAnalysisKey
     val eCheckRiskyFiles = SettingsCatalog.downloadsCheckRiskyFiles
+    val eCheckAllDownloads = SettingsCatalog.downloadsCheckAllDownloads
+    val eAutoUpload = SettingsCatalog.downloadsAutoUpload
     val eHoldUntilChecked = SettingsCatalog.downloadsHoldUntilChecked
     val eWarnRiskyDownloads = SettingsCatalog.protectionWarnRiskyDownloads
     val eForgetVtChecks = SettingsCatalog.protectionForgetVtChecks
@@ -80,6 +82,8 @@ fun DownloadsPage(
         eHybridAnalysis.id,
         eHybridAnalysisKey.id,
         eCheckRiskyFiles.id,
+        eCheckAllDownloads.id,
+        eAutoUpload.id,
         eHoldUntilChecked.id,
         eWarnRiskyDownloads.id,
         eForgetVtChecks.id,
@@ -207,7 +211,7 @@ fun DownloadsPage(
             item {
                 SettingsSection(
                     title = "File checks",
-                    footer = "What is sent: link checks send the web address, only when you tap “Check link first”. File checks send the file's fingerprint (SHA-256), not the file. Files are uploaded only after you agree. Without a key, the check opens the service's website instead.",
+                    footer = "What is sent: link checks send the web address, only when you tap “Check link first”. File checks send the file's fingerprint (SHA-256), not the file. Files are uploaded only after you agree, or automatically if you turn on “Upload unknown files”. Without a key, the check opens the service's website instead.",
                 ) {
                     val vtSummary = if (checkPrefs.virusTotalKey.isBlank()) "Needs a free key" else "Key added"
                     SwitchRow(
@@ -264,6 +268,32 @@ fun DownloadsPage(
                         settingId = eCheckRiskyFiles.id,
                         onChange = { checked ->
                             viewModel.updateCheckPrefs { it.copy(autoCheckRisky = checked) }
+                        },
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        title = eCheckAllDownloads.title,
+                        summary = eCheckAllDownloads.description,
+                        checked = checkPrefs.checkAllDownloads,
+                        settingId = eCheckAllDownloads.id,
+                        onChange = { checked ->
+                            viewModel.updateCheckPrefs { it.copy(checkAllDownloads = checked) }
+                        },
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        title = eAutoUpload.title,
+                        summary = eAutoUpload.description,
+                        checked = checkPrefs.autoUpload,
+                        settingId = eAutoUpload.id,
+                        onChange = { checked ->
+                            viewModel.updateCheckPrefs {
+                                if (checked) {
+                                    it.copy(autoUpload = true, autoUploadAsked = true)
+                                } else {
+                                    it.copy(autoUpload = false)
+                                }
+                            }
                         },
                     )
                     SettingsDivider()

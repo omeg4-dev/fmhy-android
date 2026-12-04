@@ -561,7 +561,6 @@ fun DownloadsSheet(
                                         item = item,
                                         controller = controller,
                                         checkPrefs = checkPrefs,
-                                        checks = checks,
                                         nowMs = nowMs,
                                         onOpenUrl = onOpenUrl,
                                         onMessage = onMessage,
@@ -836,9 +835,19 @@ fun DownloadsSheet(
     }
 
     if (viewingResultItem != null) {
-        val item = viewingResultItem!!
+        val item = items.firstOrNull { it.id == viewingResultItem!!.id } ?: viewingResultItem!!
         val result = item.check
         if (result != null) {
+            val uploadableServices = result.services
+                .filter { sr ->
+                    sr.verdict == ScanVerdict.UNKNOWN &&
+                        sr.error == null &&
+                        result.pending.none { it.service == sr.service }
+                }
+                .map { it.service }
+            val canRetry = result.services.any { it.error == ScanError.OFFLINE || it.error == ScanError.OTHER }
+            val isHeld = item.status == DownloadStatus.AWAITING_DECISION || item.status == DownloadStatus.CHECKING
+
             AlertDialog(
                 onDismissRequest = { viewingResultItem = null },
                 title = { Text("File check") },
@@ -857,6 +866,27 @@ fun DownloadsSheet(
                             onOpenReport = onOpenUrl,
                             isLink = false,
                         )
+                        if (uploadableServices.isNotEmpty() || canRetry) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                for (service in uploadableServices) {
+                                    TextButton(
+                                        onClick = { offerUpload(item, service) },
+                                    ) {
+                                        Text("Upload to ${service.label}")
+                                    }
+                                }
+                                if (canRetry) {
+                                    TextButton(
+                                        onClick = {
+                                            viewingResultItem = null
+                                            triggerCheck(item, isHeld = isHeld)
+                                        },
+                                    ) {
+                                        Text("Retry")
+                                    }
+                                }
+                            }
+                        }
                     }
                 },
                 confirmButton = {
@@ -882,22 +912,6 @@ fun DownloadsSheet(
                                 ) {
                                     Text("Open website")
                                 }
-                            }
-                        }
-
-                        val uploadService = CheckPolicy.uploadService(
-                            check = result,
-                            readyServices = checkPrefs.readyServices,
-                            checking = false,
-                            riskyOrUnlisted = false,
-                        )
-                        if (uploadService != null) {
-                            TextButton(
-                                onClick = {
-                                    offerUpload(item, uploadService)
-                                }
-                            ) {
-                                Text("Upload for scan")
                             }
                         }
                     }
@@ -1087,7 +1101,6 @@ private fun DownloadEntryRow(
     item: DownloadItem,
     controller: DownloadController,
     checkPrefs: CheckPrefs,
-    checks: DownloadChecks,
     nowMs: Long,
     onOpenUrl: (String) -> Unit,
     onMessage: (String) -> Unit,
@@ -1347,13 +1360,10 @@ private fun DownloadEntryRow(
 
             // Check chips on any entry with check != null
             if (item.check != null) {
-                val fileSize = if (item.totalBytes > 0) item.totalBytes else item.downloadedBytes
-                val chips = remember(item.check, checkPrefs.readyServices, item.totalBytes, item.downloadedBytes) {
+                val chips = remember(item.check, checkPrefs.readyServices) {
                     CheckChips.build(
                         result = item.check,
                         readyServices = checkPrefs.readyServices,
-                        fileSize = fileSize,
-                        maxUploadBytes = { checks.client(it).maxUploadBytes },
                     )
                 }
                 if (chips.isNotEmpty()) {
@@ -1362,7 +1372,17 @@ private fun DownloadEntryRow(
                         onClick = { chip ->
                             when (chip.action) {
                                 CheckChipAction.SHOW_RESULT -> onShowResult(item)
-                                CheckChipAction.UPLOAD, CheckChipAction.TOO_BIG -> onUploadChip(item, chip.service)
+                                CheckChipAction.UPLOAD, CheckChipAction.TOO_BIG -> {
+                                    val service = chip.service ?: CheckPolicy.uploadService(
+                                        check = item.check,
+                                        readyServices = checkPrefs.readyServices,
+                                        checking = false,
+                                        riskyOrUnlisted = false,
+                                    )
+                                    if (service != null) {
+                                        onUploadChip(item, service)
+                                    }
+                                }
                                 CheckChipAction.RETRY -> {
                                     val isHeld = item.status == DownloadStatus.AWAITING_DECISION || item.status == DownloadStatus.CHECKING
                                     if (isHeld) {

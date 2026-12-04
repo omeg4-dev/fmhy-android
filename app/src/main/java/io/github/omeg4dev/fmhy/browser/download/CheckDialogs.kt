@@ -329,3 +329,27 @@ fun CheckChooserDialog(
         },
     )
 }
+
+@Composable
+fun AutoUploadConsentDialog(
+    onAgree: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDecline,
+        title = { Text("Upload unknown files automatically?") },
+        text = {
+            Text("When VirusTotal or Hybrid Analysis doesn't know a downloaded app, program or archive, FMHY can upload it for a full scan. Uploaded files may be shared with the services' security partners and researchers, so don't download private files you wouldn't want uploaded. You can turn this off in Settings › Downloads.")
+        },
+        confirmButton = {
+            TextButton(onClick = onAgree) {
+                Text("Upload automatically")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDecline) {
+                Text("Not now")
+            }
+        },
+    )
+}

@@ -5,15 +5,62 @@ import io.github.omeg4dev.fmhy.data.CheckPrefs
 
 data class AfterDownload(val hold: Boolean, val checkNow: Boolean, val keyPrompt: Boolean)
 
+sealed interface AutoUpload {
+    data object None : AutoUpload
+    data object AskConsent : AutoUpload
+    data class Upload(val services: List<ScanService>) : AutoUpload
+}
+
 object CheckPolicy {
+    private val ARCHIVE_EXTENSIONS = setOf("zip", "apk", "xapk", "apks")
+
     /** What happens when a download's bytes are complete. */
     fun afterDownload(fileName: String, prefs: CheckPrefs): AfterDownload {
         val ready = prefs.readyServices.isNotEmpty()
         val risky = RiskyDownload.isAutoCheckType(fileName)
+        val eligible = prefs.checkAllDownloads || (prefs.autoCheckRisky && risky)
         val hold = prefs.holdUntilChecked
-        val checkNow = ready && (hold || (prefs.autoCheckRisky && risky))
-        val keyPrompt = !ready && !prefs.keyPromptShown && ((prefs.autoCheckRisky && risky) || hold)
+        val checkNow = ready && (hold || eligible)
+        val keyPrompt = !ready && !prefs.keyPromptShown && (eligible || hold)
         return AfterDownload(hold = hold, checkNow = checkNow, keyPrompt = keyPrompt)
+    }
+
+    fun isArchive(fileName: String): Boolean =
+        RiskyDownload.extractExtension(fileName) in ARCHIVE_EXTENSIONS
+
+    fun isUploadEligible(fileName: String): Boolean =
+        RiskyDownload.isAutoCheckType(fileName) || isArchive(fileName)
+
+    fun shouldLookInside(fileName: String, check: ScanResult, readyServices: List<ScanService>): Boolean {
+        if (!isArchive(fileName) || readyServices.isEmpty() || check.pending.isNotEmpty()) return false
+        return readyServices.all { service ->
+            val sr = check.services.firstOrNull { it.service == service }
+            sr != null && sr.verdict == ScanVerdict.UNKNOWN && sr.error == null
+        }
+    }
+
+    fun autoUpload(
+        fileName: String,
+        fileSize: Long,
+        check: ScanResult,
+        prefs: CheckPrefs,
+        maxUploadBytes: (ScanService) -> Long,
+    ): AutoUpload {
+        if (!isUploadEligible(fileName)) return AutoUpload.None
+        if (check.verdict != ScanVerdict.UNKNOWN) return AutoUpload.None
+        val candidates = prefs.readyServices.filter { service ->
+            val sr = check.services.firstOrNull { it.service == service }
+            sr != null &&
+                sr.verdict == ScanVerdict.UNKNOWN &&
+                sr.error == null &&
+                check.pending.none { it.service == service } &&
+                fileSize in 1..maxUploadBytes(service)
+        }
+        if (candidates.isEmpty()) return AutoUpload.None
+        // autoUpload on (e.g. turned on in settings or restored from a backup) already counts as consent.
+        if (!prefs.autoUploadAsked && !prefs.autoUpload) return AutoUpload.AskConsent
+        if (!prefs.autoUpload) return AutoUpload.None
+        return AutoUpload.Upload(candidates)
     }
 
     /** Status an entry gets back after an app restart. */

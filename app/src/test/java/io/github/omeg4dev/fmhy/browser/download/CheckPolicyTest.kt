@@ -105,32 +105,37 @@ class CheckPolicyTest {
         val holds = listOf(false, true)
         val readies = listOf(false, true)
         val autoCheckRiskies = listOf(false, true)
+        val checkAlls = listOf(false, true)
         val fileNames = listOf("app.apk" to true, "doc.pdf" to false)
         val keyPromptShowns = listOf(false, true)
 
         for (hold in holds) {
             for (ready in readies) {
                 for (autoCheckRisky in autoCheckRiskies) {
-                    for ((fileName, risky) in fileNames) {
-                        for (keyPromptShown in keyPromptShowns) {
-                            val prefs = CheckPrefs(
-                                virusTotalOn = ready,
-                                virusTotalKey = if (ready) "key" else "",
-                                holdUntilChecked = hold,
-                                autoCheckRisky = autoCheckRisky,
-                                keyPromptShown = keyPromptShown,
-                            )
+                    for (checkAll in checkAlls) {
+                        for ((fileName, risky) in fileNames) {
+                            for (keyPromptShown in keyPromptShowns) {
+                                val prefs = CheckPrefs(
+                                    virusTotalOn = ready,
+                                    virusTotalKey = if (ready) "key" else "",
+                                    holdUntilChecked = hold,
+                                    autoCheckRisky = autoCheckRisky,
+                                    checkAllDownloads = checkAll,
+                                    keyPromptShown = keyPromptShown,
+                                )
 
-                            val expectedHold = hold
-                            val expectedCheckNow = ready && (hold || (autoCheckRisky && risky))
-                            val expectedKeyPrompt = !ready && !keyPromptShown && ((autoCheckRisky && risky) || hold)
+                                val eligible = checkAll || (autoCheckRisky && risky)
+                                val expectedHold = hold
+                                val expectedCheckNow = ready && (hold || eligible)
+                                val expectedKeyPrompt = !ready && !keyPromptShown && (eligible || hold)
 
-                            val result = CheckPolicy.afterDownload(fileName, prefs)
-                            assertEquals(
-                                "Truth table mismatch for hold=$hold, ready=$ready, autoCheckRisky=$autoCheckRisky, risky=$risky, keyPromptShown=$keyPromptShown",
-                                AfterDownload(expectedHold, expectedCheckNow, expectedKeyPrompt),
-                                result,
-                            )
+                                val result = CheckPolicy.afterDownload(fileName, prefs)
+                                assertEquals(
+                                    "Truth table mismatch for hold=$hold, ready=$ready, autoCheckRisky=$autoCheckRisky, checkAll=$checkAll, risky=$risky, keyPromptShown=$keyPromptShown",
+                                    AfterDownload(expectedHold, expectedCheckNow, expectedKeyPrompt),
+                                    result,
+                                )
+                            }
                         }
                     }
                 }
@@ -246,5 +251,113 @@ class CheckPolicyTest {
         assertFalse(CheckPolicy.isSiteRoot("http://a.example:8793/?bug32=page"))
         assertFalse(CheckPolicy.isSiteRoot("https://a.example/?"))
         assertFalse(CheckPolicy.isSiteRoot("not a url"))
+    }
+
+    @Test
+    fun isArchiveAndUploadEligibility() {
+        assertTrue(CheckPolicy.isArchive("files.zip"))
+        assertTrue(CheckPolicy.isArchive("app.APK"))
+        assertTrue(CheckPolicy.isArchive("bundle.xapk"))
+        assertTrue(CheckPolicy.isArchive("split.apks"))
+        assertFalse(CheckPolicy.isArchive("installer.exe"))
+        assertFalse(CheckPolicy.isArchive("report.pdf"))
+
+        assertTrue(CheckPolicy.isUploadEligible("files.zip"))
+        assertTrue(CheckPolicy.isUploadEligible("app.apk"))
+        assertTrue(CheckPolicy.isUploadEligible("script.sh"))
+        assertFalse(CheckPolicy.isUploadEligible("report.pdf"))
+        assertFalse(CheckPolicy.isUploadEligible("photo.png"))
+    }
+
+    @Test
+    fun shouldLookInsideRequiresArchiveReadyServicesAndAllUnknownNoErrors() {
+        val readyBoth = listOf(vt, ha)
+        val bothUnknown = ScanResult(ScanKind.FILE, "sha", listOf(unknown(vt), unknown(ha)), 1L)
+        assertTrue(CheckPolicy.shouldLookInside("app.apk", bothUnknown, readyBoth))
+        assertTrue(CheckPolicy.shouldLookInside("pack.zip", bothUnknown, readyBoth))
+        assertFalse(CheckPolicy.shouldLookInside("app.exe", bothUnknown, readyBoth))
+        assertFalse(CheckPolicy.shouldLookInside("app.apk", bothUnknown, emptyList()))
+
+        val pendingVt = bothUnknown.copy(pending = listOf(PendingAnalysis(vt, "a", 1L)))
+        assertFalse(CheckPolicy.shouldLookInside("app.apk", pendingVt, readyBoth))
+
+        val oneKnown = ScanResult(
+            ScanKind.FILE,
+            "sha",
+            listOf(ServiceResult(vt, ScanVerdict.NO_FLAGS), unknown(ha)),
+            1L,
+        )
+        assertFalse(CheckPolicy.shouldLookInside("app.apk", oneKnown, readyBoth))
+
+        val oneError = ScanResult(
+            ScanKind.FILE,
+            "sha",
+            listOf(ServiceResult(vt, ScanVerdict.UNKNOWN, error = ScanError.LIMIT), unknown(ha)),
+            1L,
+        )
+        assertFalse(CheckPolicy.shouldLookInside("app.apk", oneError, readyBoth))
+    }
+
+    @Test
+    fun autoUploadDecisionMatrix() {
+        val prefsBase = CheckPrefs(
+            virusTotalOn = true,
+            virusTotalKey = "vt",
+            hybridOn = true,
+            hybridKey = "ha",
+            autoUploadAsked = true,
+            autoUpload = true,
+        )
+        val maxBytes: (ScanService) -> Long = {
+            when (it) {
+                ScanService.VIRUSTOTAL -> 32L
+                ScanService.HYBRID_ANALYSIS -> 100L
+            }
+        }
+        val bothUnknown = ScanResult(ScanKind.FILE, "sha", listOf(unknown(vt), unknown(ha)), 1L)
+
+        // Not upload eligible (even if checkAllDownloads is true)
+        assertEquals(
+            AutoUpload.None,
+            CheckPolicy.autoUpload("doc.pdf", 10L, bothUnknown, prefsBase.copy(checkAllDownloads = true), maxBytes),
+        )
+
+        // Verdict not unknown (outer or inner) -> None
+        val innerFlagged = bothUnknown.copy(
+            inner = listOf(InnerResult("a.dex", "s", listOf(ServiceResult(vt, ScanVerdict.DANGEROUS)))),
+        )
+        assertEquals(AutoUpload.None, CheckPolicy.autoUpload("app.apk", 10L, innerFlagged, prefsBase, maxBytes))
+
+        // File size <= 0 or > maxUploadBytes -> filtered out
+        assertEquals(AutoUpload.None, CheckPolicy.autoUpload("app.apk", 0L, bothUnknown, prefsBase, maxBytes))
+        assertEquals(
+            AutoUpload.Upload(listOf(ha)),
+            CheckPolicy.autoUpload("app.apk", 50L, bothUnknown, prefsBase, maxBytes),
+        )
+        assertEquals(AutoUpload.None, CheckPolicy.autoUpload("app.apk", 200L, bothUnknown, prefsBase, maxBytes))
+
+        // Consent not yet asked -> AskConsent
+        assertEquals(
+            AutoUpload.AskConsent,
+            CheckPolicy.autoUpload("app.apk", 10L, bothUnknown, prefsBase.copy(autoUploadAsked = false, autoUpload = false), maxBytes),
+        )
+
+        // Consent asked and declined -> None
+        assertEquals(
+            AutoUpload.None,
+            CheckPolicy.autoUpload("app.apk", 10L, bothUnknown, prefsBase.copy(autoUploadAsked = true, autoUpload = false), maxBytes),
+        )
+
+        // Setting on but flag not set (restored backup) -> counts as consent
+        assertEquals(
+            AutoUpload.Upload(listOf(vt, ha)),
+            CheckPolicy.autoUpload("app.apk", 10L, bothUnknown, prefsBase.copy(autoUploadAsked = false, autoUpload = true), maxBytes),
+        )
+
+        // Both candidates -> Upload in readyServices order
+        assertEquals(
+            AutoUpload.Upload(listOf(vt, ha)),
+            CheckPolicy.autoUpload("app.apk", 10L, bothUnknown, prefsBase, maxBytes),
+        )
     }
 }

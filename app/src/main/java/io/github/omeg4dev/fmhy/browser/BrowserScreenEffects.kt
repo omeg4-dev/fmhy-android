@@ -72,6 +72,9 @@ internal fun BrowserScreenScope.BrowserScreenEffects() {
                 is DownloadEvent.RedirectWarning -> {
                     redirectWarningEvent = event
                 }
+                is DownloadEvent.AutoUploadConsentNeeded -> {
+                    autoUploadConsentEvent = event
+                }
             }
         }
     }
