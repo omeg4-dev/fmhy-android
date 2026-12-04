@@ -159,6 +159,7 @@ internal object SettingsBackup {
         KeySpec.Bool(SettingsKeys.KEY_HOME_PERSONAL_HOME),
         KeySpec.IntSpec(SettingsKeys.KEY_HOME_NEW_BADGE_DAYS),
         KeySpec.Bool(SettingsKeys.KEY_HOME_SEARCH_EXACT),
+        KeySpec.Bool(SettingsKeys.KEY_HOME_SEARCH_SMART),
         KeySpec.Bool(SettingsKeys.KEY_HOME_SWIPE_TO_BOOKMARK),
         KeySpec.Bool(SettingsKeys.KEY_HOME_SWAP_TAP_HOLD),
         KeySpec.Str(SettingsKeys.KEY_HOME_SEARCH_TAP_TARGET),

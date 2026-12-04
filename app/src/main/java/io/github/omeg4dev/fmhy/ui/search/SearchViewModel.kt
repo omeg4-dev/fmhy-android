@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.omeg4dev.fmhy.BuildConfig
 import io.github.omeg4dev.fmhy.data.DatasetStore
+import io.github.omeg4dev.fmhy.data.HomePrefs
 import io.github.omeg4dev.fmhy.data.SettingsRepository
 import io.github.omeg4dev.fmhy.data.model.Section
 import io.github.omeg4dev.fmhy.data.search.CategoryHit
@@ -24,6 +26,8 @@ import io.github.omeg4dev.fmhy.data.newbadge.NewBadgeIndex
 import io.github.omeg4dev.fmhy.data.safety.SafeGuard
 import io.github.omeg4dev.fmhy.data.safety.Verdict
 import io.github.omeg4dev.fmhy.di.SyncStatus
+import io.github.omeg4dev.fmhy.search.smart.SmartSearchManager
+import io.github.omeg4dev.fmhy.search.smart.SmartState
 import io.github.omeg4dev.fmhy.ui.check.looksLikeUrl
 import java.time.LocalDate
 import kotlinx.collections.immutable.ImmutableList
@@ -55,7 +59,8 @@ data class SearchUiState(
     val selectedSectionFilters: Set<String> = emptySet(),
     /** Number of parameter pills in [query] (the "Filters · N" count). */
     val filterCount: Int = 0,
-    val exact: Boolean = false,
+    val mode: MatchMode = MatchMode.FUZZY,
+    val smartState: SmartState = SmartState.NotInstalled,
     val availableSections: ImmutableList<Section> = persistentListOf(),
     val groups: ImmutableList<SearchGroup> = persistentListOf(),
     val categories: ImmutableList<CategoryHit> = persistentListOf(),
@@ -79,6 +84,8 @@ class SearchViewModel(
     syncStatus: StateFlow<SyncStatus> = MutableStateFlow(SyncStatus.Idle),
     newBadgeIndex: StateFlow<NewBadgeIndex> = MutableStateFlow(NewBadgeIndex.EMPTY),
     today: () -> LocalDate = { LocalDate.now() },
+    private val smartSearchManager: SmartSearchManager? = null,
+    private val smartEnabled: Boolean = BuildConfig.SMART_SEARCH_ENABLED,
 ) : ViewModel() {
 
     /** Canonical raw query: the single source of truth for text, pills and filters. */
@@ -106,13 +113,30 @@ class SearchViewModel(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), searchReady(syncStatus.value, store.isAvailable))
 
-    private val exactMode = settingsRepository.homePrefs.map { it.searchExact }.distinctUntilChanged()
+    private val smartStateFlow: StateFlow<SmartState> =
+        smartSearchManager?.state ?: MutableStateFlow(SmartState.NotInstalled)
 
-    private data class SearchParams(val query: String, val exact: Boolean, val datasetVersion: Long)
+    private fun effectiveMode(prefs: HomePrefs): MatchMode = when {
+        prefs.searchSmart && smartEnabled -> MatchMode.SMART
+        prefs.searchExact -> MatchMode.EXACT
+        else -> MatchMode.FUZZY
+    }
 
-    // The dataset version is part of the key: a query typed before the dataset arrived or while a sync rewrote
-    // it must run again against the new data instead of staying on its empty result.
-    private val searchParams = combine(query, exactMode, store.changes) { q, exact, version -> SearchParams(q, exact, version) }
+    private val matchMode = settingsRepository.homePrefs.map { effectiveMode(it) }.distinctUntilChanged()
+    private val smartReady = smartStateFlow.map { it is SmartState.Ready }.distinctUntilChanged()
+
+    private data class SearchParams(
+        val query: String,
+        val mode: MatchMode,
+        val datasetVersion: Long,
+        val smartReady: Boolean,
+    )
+
+    // The dataset version and smart readiness are part of the key: a query typed before the dataset or
+    // smart model arrived must run again against the new data instead of staying on the fallback result.
+    private val searchParams = combine(query, matchMode, store.changes, smartReady) { q, mode, version, ready ->
+        SearchParams(q, mode, version, ready)
+    }
         .debounce(40L)
         .distinctUntilChanged()
 
@@ -142,7 +166,7 @@ class SearchViewModel(
                 query = effectiveQuery,
                 sectionFilter = emptySet(),
                 limit = 200,
-                mode = if (params.exact) MatchMode.EXACT else MatchMode.FUZZY,
+                mode = params.mode,
             )
         }
         val suggestion = if (results != null && results.total == 0 && results.categories.isEmpty() && effectiveQuery.isNotBlank()) {
@@ -174,13 +198,13 @@ class SearchViewModel(
 
     val uiState: StateFlow<SearchUiState> = combine(
         query,
-        combine(searching, exactMode) { s, e -> Pair(s, e) },
+        combine(searching, matchMode, smartStateFlow) { s, m, smart -> Triple(s, m, smart) },
         allSections,
         combine(settingsRepository.recentSearches, settingsRepository.homePrefs, newBadgeIndex) { r, h, idx ->
             RecentsPrefsAndBadges(r, h, idx)
         },
         searchResults,
-    ) { q, (isSearching, exact), sections, recentsPrefsBadges, engineAndVerdict ->
+    ) { q, (isSearching, mode, smartState), sections, recentsPrefsBadges, engineAndVerdict ->
         val results = engineAndVerdict.results
         val groups: ImmutableList<SearchGroup> = (results?.groups ?: emptyList()).toImmutableList()
         val index = recentsPrefsBadges.newBadgeIndex
@@ -204,7 +228,8 @@ class SearchViewModel(
             b64Only = QueryEdit.hasParam(q, "is", "b64"),
             selectedSectionFilters = QueryEdit.selectedSections(q, sections),
             filterCount = QueryEdit.pills(q).size,
-            exact = exact,
+            mode = mode,
+            smartState = smartState,
             availableSections = sections,
             groups = groups,
             categories = (results?.categories ?: emptyList()).toImmutableList(),
@@ -253,8 +278,20 @@ class SearchViewModel(
         QueryEdit.compose(emptyList(), s.free)
     }
 
-    fun setExact(exact: Boolean) {
-        viewModelScope.launch { settingsRepository.updateHome { it.copy(searchExact = exact) } }
+    fun setMode(mode: MatchMode) {
+        viewModelScope.launch {
+            settingsRepository.updateHome {
+                when (mode) {
+                    MatchMode.FUZZY -> it.copy(searchExact = false, searchSmart = false)
+                    MatchMode.EXACT -> it.copy(searchExact = true, searchSmart = false)
+                    MatchMode.SMART -> it.copy(searchExact = false, searchSmart = true)
+                }
+            }
+        }
+    }
+
+    fun downloadSmartSearch(useMobileData: Boolean) {
+        smartSearchManager?.download(useMobileData)
     }
 
     // --- suggestions under the bar -------------------------------------------------------------

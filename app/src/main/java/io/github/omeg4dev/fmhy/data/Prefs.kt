@@ -88,6 +88,8 @@ data class HomePrefs(
     val newBadges: Boolean = true,
     /** Search: whole words only. Off = fuzzy (prefix + typo-tolerant trigram matches). */
     val searchExact: Boolean = false,
+    /** Search: semantic + fuzzy RRF mode when Smart search is enabled and downloaded. */
+    val searchSmart: Boolean = false,
     val swipeToBookmark: Boolean = false,
     val swapTapHold: Boolean = false,
     val searchTapTarget: SearchTapTarget = SearchTapTarget.SITE,

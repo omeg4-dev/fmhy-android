@@ -124,6 +124,14 @@ class SettingsCatalogTest {
     }
 
     @Test
+    fun smartSearchDataOnlyInGithubBuild() {
+        assertEquals(
+            BuildConfig.FLAVOR == "github",
+            SettingsCatalog.all.any { it.id == SettingsCatalog.smartSearchData.id },
+        )
+    }
+
+    @Test
     fun fmhyXAccountOnlyInGithubBuild() {
         val fmhyXEntries = SettingsCatalog.all.filter { it.page == SettingsPage.FMHYX_ACCOUNT }
         assertEquals(BuildConfig.FLAVOR == "github", fmhyXEntries.isNotEmpty())

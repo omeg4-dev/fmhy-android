@@ -31,6 +31,7 @@ import io.github.omeg4dev.fmhy.data.fmhyx.FmhyXTokenStore
 import io.github.omeg4dev.fmhy.data.fmhyx.PrefsFmhyXStatusStore
 import io.github.omeg4dev.fmhy.data.fmhyx.SyncEntryResolver
 import io.github.omeg4dev.fmhy.data.user.UserStore
+import io.github.omeg4dev.fmhy.search.smart.SmartSearchManager
 import androidx.navigation3.runtime.NavKey
 import io.github.omeg4dev.fmhy.report.CrashReportStore
 import io.github.omeg4dev.fmhy.report.ReportRequest
@@ -123,6 +124,7 @@ interface AppContainer : OnboardingActions {
         get() = null
         set(_) {}
     val searchEngine: SearchEngine
+    val smartSearchManager: SmartSearchManager? get() = null
     val settingsRepository: SettingsRepository
     val visitTracker: VisitTracker get() = error("visitTracker not provided")
     val bookmarks: BookmarksRepository
@@ -449,8 +451,24 @@ class DefaultAppContainer(
             )
         }
 
+    private val smartSearchDir by lazy { File(context.noBackupFilesDir, "smart-search") }
+
+    override val smartSearchManager: SmartSearchManager by lazy {
+        SmartSearchManager(
+            dir = smartSearchDir,
+            datasetStore = datasetStore,
+            okHttpClient = okHttpClient,
+            settingsRepository = settingsRepository,
+            networkMonitor = networkMonitor,
+            appScope = appScope,
+        )
+    }
+
     override val searchEngine: SearchEngine by lazy {
-        SearchEngine(datasetStore)
+        SearchEngine(
+            store = datasetStore,
+            smart = if (BuildConfig.SMART_SEARCH_ENABLED) ({ smartSearchManager.ranker() }) else null,
+        )
     }
 
     override val settingsRepository: SettingsRepository by lazy {
@@ -698,6 +716,9 @@ class DefaultAppContainer(
     override fun initialize() {
         proxyManager.start()
         fmhyXSync?.start()
+        if (BuildConfig.SMART_SEARCH_ENABLED) {
+            smartSearchManager.start()
+        }
         appScope.launch(Dispatchers.IO) {
             try {
                 downloads.start()

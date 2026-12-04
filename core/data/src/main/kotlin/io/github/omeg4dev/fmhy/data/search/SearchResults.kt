@@ -12,6 +12,8 @@ data class SearchHit(
     val extraLabel: String? = null,
     /** [extraLabel]'s text with the matched terms wrapped in \u0002 / \u0003. */
     val extraHl: String? = null,
+    /** True when surfaced only by semantic ranking in SMART mode. */
+    val related: Boolean = false,
 )
 
 data class SearchGroup(

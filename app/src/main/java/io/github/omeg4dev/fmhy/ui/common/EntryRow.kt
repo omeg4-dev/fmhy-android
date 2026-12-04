@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.InlineTextContent
@@ -111,6 +113,7 @@ fun EntryRow(
     folderLabel: String? = null,
     notePreview: String? = null,
     markSaved: Boolean = false,
+    related: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
@@ -338,6 +341,7 @@ fun EntryRow(
                     saveActions = saveActions,
                     showSavedIcon = !saved,
                     extraEndPadding = saved,
+                    related = related,
                 )
             } else {
                 Column(
@@ -379,6 +383,26 @@ fun EntryRow(
                             showSavedIcon = !saved,
                             trailingContent = trailingContent,
                         )
+                    }
+
+                    if (related) {
+                        Spacer(Modifier.height(2.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Psychology,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "Related",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
 
                     if (!updateLine.isNullOrEmpty()) {

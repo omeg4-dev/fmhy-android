@@ -599,6 +599,7 @@ fun MainNavigation(intentFlow: SharedFlow<Intent>? = null) {
                     container.safeGuard,
                     container.syncStatus,
                     container.newBadgeIndex,
+                    smartSearchManager = container.smartSearchManager,
                 )
             }
             SearchScreen(

@@ -28,3 +28,7 @@ Ported from [FMHY-SafeGuard](https://github.com/fmhy/FMHY-SafeGuard) (`src/js/ca
 ## Scriptlets (`app/src/main/assets/scriptlets/*`)
 Ported from [uBlock Origin](https://github.com/gorhill/uBlock) (`src/js/resources/*`), GPL-3.0.
 
+## Smart search
+- [potion-base-8M](https://huggingface.co/minishlab/potion-base-8M) by MinishLab (MIT), downloaded on demand, not in the APK.
+- Smart search ranking based on the work of Zenith (PR #3).
+

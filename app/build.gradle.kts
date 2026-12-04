@@ -28,6 +28,7 @@ android {
             buildConfigField("boolean", "UPDATER_ENABLED", "true")
             buildConfigField("boolean", "NSFW_LINK_ENABLED", "true")
             buildConfigField("boolean", "FMHYX_ENABLED", "true")
+            buildConfigField("boolean", "SMART_SEARCH_ENABLED", "true")
         }
         create("fdroid") {
             dimension = "store"
@@ -35,6 +36,7 @@ android {
             // F-Droid's inclusion policy requires apps to be suitable for all ages.
             buildConfigField("boolean", "NSFW_LINK_ENABLED", "false")
             buildConfigField("boolean", "FMHYX_ENABLED", "false")
+            buildConfigField("boolean", "SMART_SEARCH_ENABLED", "false")
         }
     }
 

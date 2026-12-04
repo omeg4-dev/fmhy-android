@@ -90,6 +90,7 @@ class SettingsBackupTest {
                 blocks = HomeLayout.default().withEnabled(HomeBlock.PINNED, true),
                 newBadges = false,
                 searchExact = true,
+                searchSmart = true,
                 swipeToBookmark = true,
                 swapTapHold = true,
                 searchTapTarget = SearchTapTarget.SECTION,

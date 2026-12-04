@@ -40,6 +40,7 @@ internal object SettingsKeys {
     val KEY_HOME_PERSONAL_HOME = booleanPreferencesKey("home_personal_home")
     val KEY_HOME_NEW_BADGE_DAYS = intPreferencesKey("home_new_badge_days")
     val KEY_HOME_SEARCH_EXACT = booleanPreferencesKey("home_search_exact")
+    val KEY_HOME_SEARCH_SMART = booleanPreferencesKey("home_search_smart")
     val KEY_HOME_SWIPE_TO_BOOKMARK = booleanPreferencesKey("home_swipe_to_bookmark")
     val KEY_HOME_SWAP_TAP_HOLD = booleanPreferencesKey("home_swap_tap_hold")
     val KEY_HOME_SEARCH_TAP_TARGET = stringPreferencesKey("home_search_tap_target")

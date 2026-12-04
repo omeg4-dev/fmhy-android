@@ -819,6 +819,13 @@ object SettingsCatalog {
         description = "When the FMHY data was last updated",
         keywords = listOf("last", "synced", "updated", "time", "status", "sync"),
     )
+    val smartSearchData = SettingEntry(
+        id = "data.smart_search_data",
+        page = SettingsPage.DATA,
+        title = "Smart search data",
+        description = "Downloaded model for smart search; remove it to free space",
+        keywords = listOf("smart", "semantic", "meaning", "model", "ai", "remove", "storage"),
+    )
     val dataUsageDownloadWifiOnly = SettingEntry(
         id = "data_usage.download_wifi_only",
         page = SettingsPage.DATA,
@@ -1060,6 +1067,7 @@ object SettingsCatalog {
         syncSyncNow,
         syncSyncOnLaunch,
         syncLastSynced,
+        smartSearchData,
         dataUsageDownloadWifiOnly,
         dataUsageBrowseWifiOnly,
         dataUsageAppDataWifiOnly,
@@ -1085,6 +1093,7 @@ object SettingsCatalog {
         get() = entries.filter { entry ->
             (BuildConfig.NSFW_LINK_ENABLED || entry != homeNsfwLink) &&
                 (BuildConfig.FMHYX_ENABLED || entry.page != SettingsPage.FMHYX_ACCOUNT) &&
+                (BuildConfig.SMART_SEARCH_ENABLED || entry != smartSearchData) &&
                 (entry != appearanceChristmas || ChristmasSeason.inSeason(ChristmasSeason.today()))
         }
 

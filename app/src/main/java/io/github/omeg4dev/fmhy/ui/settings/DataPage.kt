@@ -45,7 +45,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.omeg4dev.fmhy.BuildConfig
+import io.github.omeg4dev.fmhy.search.smart.SmartState
 import io.github.omeg4dev.fmhy.ui.shell.JobKind
+import io.github.omeg4dev.fmhy.ui.shell.formatBytes
 import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -70,10 +73,12 @@ fun DataPage(
     val jobs by viewModel.jobs.collectAsStateWithLifecycle()
     val dataUsagePrefs by viewModel.dataUsagePrefs.collectAsStateWithLifecycle()
     val pendingMobileAction by viewModel.pendingMobileAction.collectAsStateWithLifecycle()
+    val smartSearchState by viewModel.smartSearchState.collectAsStateWithLifecycle()
 
     val eSyncNow = SettingsCatalog.syncSyncNow
     val eSyncOnLaunch = SettingsCatalog.syncSyncOnLaunch
     val eLastSynced = SettingsCatalog.syncLastSynced
+    val eSmartSearchData = SettingsCatalog.smartSearchData
     val eDownloadWifiOnly = SettingsCatalog.dataUsageDownloadWifiOnly
     val eBrowseWifiOnly = SettingsCatalog.dataUsageBrowseWifiOnly
     val eAppDataWifiOnly = SettingsCatalog.dataUsageAppDataWifiOnly
@@ -83,7 +88,14 @@ fun DataPage(
     val fmhyDataIds = listOf(eSyncNow.id, eSyncOnLaunch.id, eLastSynced.id)
     val mobileDataIds = listOf(eDownloadWifiOnly.id, eBrowseWifiOnly.id, eAppDataWifiOnly.id)
     val backupIds = listOf(eExportBackup.id, eImportBackup.id)
-    val sectionSettingIds = remember { listOf(fmhyDataIds, mobileDataIds, backupIds) }
+    val sectionSettingIds = remember {
+        buildList {
+            add(fmhyDataIds)
+            if (BuildConfig.SMART_SEARCH_ENABLED) add(listOf(eSmartSearchData.id))
+            add(mobileDataIds)
+            add(backupIds)
+        }
+    }
     val listState = rememberFocusedListState(sectionSettingIds)
 
     val sitesStr = if (state.entryCount > 0) "%,d sites".format(Locale.getDefault(), state.entryCount) else "No sites loaded"
@@ -91,6 +103,7 @@ fun DataPage(
 
     var showExportConfirmDialog by remember { mutableStateOf(false) }
     var exportIncludeHistory by remember { mutableStateOf(false) }
+    var showRemoveSmartSearchDialog by remember { mutableStateOf(false) }
     val pendingBackupImport by viewModel.pendingBackupImport.collectAsStateWithLifecycle()
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -220,6 +233,37 @@ fun DataPage(
                 }
             }
 
+            if (BuildConfig.SMART_SEARCH_ENABLED) {
+                item {
+                    val smartValue = when (val s = smartSearchState) {
+                        is SmartState.Ready -> formatBytes(s.sizeBytes)
+                        is SmartState.Downloading -> "Downloading…"
+                        is SmartState.Indexing -> "Preparing…"
+                        is SmartState.Failed -> if (s.sizeBytes > 0L) formatBytes(s.sizeBytes) else "Not downloaded"
+                        SmartState.NotInstalled -> "Not downloaded"
+                    }
+                    val removableBytes = when (val s = smartSearchState) {
+                        is SmartState.Ready -> s.sizeBytes
+                        is SmartState.Failed -> s.sizeBytes
+                        else -> 0L
+                    }
+                    SettingsSection(title = "Smart search") {
+                        InfoRow(
+                            title = eSmartSearchData.title,
+                            value = smartValue,
+                            settingId = eSmartSearchData.id,
+                            trailing = if (removableBytes > 0L) {
+                                {
+                                    TextButton(onClick = { showRemoveSmartSearchDialog = true }) {
+                                        Text("Remove")
+                                    }
+                                }
+                            } else null,
+                        )
+                    }
+                }
+            }
+
             item {
                 SettingsSection(title = "Mobile data") {
                     SwitchRow(
@@ -281,6 +325,39 @@ fun DataPage(
             visible = pendingMobileAction != null,
             onConfirm = viewModel::confirmMobileAction,
             onDismiss = viewModel::dismissMobileActionDialog,
+        )
+    }
+
+    if (showRemoveSmartSearchDialog) {
+        val sizeBytes = when (val s = smartSearchState) {
+            is SmartState.Ready -> s.sizeBytes
+            is SmartState.Failed -> s.sizeBytes
+            else -> 0L
+        }
+        AlertDialog(
+            onDismissRequest = { showRemoveSmartSearchDialog = false },
+            title = { Text("Remove smart search data?") },
+            text = {
+                Text(
+                    "Deletes the downloaded model and index (${formatBytes(sizeBytes)}). " +
+                        "Search goes back to Fuzzy. You can download it again from the search chip."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRemoveSmartSearchDialog = false
+                        viewModel.removeSmartSearchData()
+                    }
+                ) {
+                    Text("Remove")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveSmartSearchDialog = false }) {
+                    Text("Cancel")
+                }
+            },
         )
     }
 

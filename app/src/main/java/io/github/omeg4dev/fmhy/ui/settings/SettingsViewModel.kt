@@ -40,6 +40,7 @@ import io.github.omeg4dev.fmhy.data.user.Follow
 import io.github.omeg4dev.fmhy.data.user.ImportResult
 import io.github.omeg4dev.fmhy.data.user.Pin
 import io.github.omeg4dev.fmhy.di.AppContainer
+import io.github.omeg4dev.fmhy.search.smart.SmartState
 import io.github.omeg4dev.fmhy.ui.common.FollowTree
 import io.github.omeg4dev.fmhy.ui.shell.JobRowUi
 import io.github.omeg4dev.fmhy.ui.shell.SYNC_CANCELLED
@@ -72,6 +73,16 @@ class SettingsViewModel(
 
     val jobs: StateFlow<List<JobRowUi>> = runCatching { container.statusNotices.jobs }
         .getOrElse { MutableStateFlow(emptyList()) }
+
+    val smartSearchState: StateFlow<SmartState> = runCatching { container.smartSearchManager?.state }
+        .getOrNull()
+        ?: MutableStateFlow(SmartState.NotInstalled)
+
+    fun removeSmartSearchData() {
+        viewModelScope.launch {
+            runCatching { container.smartSearchManager?.remove() }
+        }
+    }
 
     private val _isUpdating = MutableStateFlow(false)
     private val _updateStatusMessage = MutableStateFlow<String?>(null)

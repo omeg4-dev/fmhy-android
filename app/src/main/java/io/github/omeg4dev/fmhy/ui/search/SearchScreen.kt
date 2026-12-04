@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.filled.Star
@@ -69,6 +70,7 @@ import io.github.omeg4dev.fmhy.ui.common.LocalGesturePrefs
 import io.github.omeg4dev.fmhy.ui.common.Motion
 import io.github.omeg4dev.fmhy.ui.common.RowAction
 import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -76,6 +78,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -118,11 +121,17 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.omeg4dev.fmhy.BuildConfig
 import io.github.omeg4dev.fmhy.data.BrowserPrefs
+import io.github.omeg4dev.fmhy.data.DataUsagePrefs
 import io.github.omeg4dev.fmhy.data.link.CrossLinks
 import io.github.omeg4dev.fmhy.SectionNavKey
 import io.github.omeg4dev.fmhy.data.search.CategoryHit
+import io.github.omeg4dev.fmhy.data.search.MatchMode
 import io.github.omeg4dev.fmhy.di.AppContainer
+import io.github.omeg4dev.fmhy.search.smart.SmartSearchManager
+import io.github.omeg4dev.fmhy.search.smart.SmartState
+import io.github.omeg4dev.fmhy.work.NetworkKind
 import io.github.omeg4dev.fmhy.nav.LocalAppNav
 import io.github.omeg4dev.fmhy.nav.LocalBottomBarPadding
 import io.github.omeg4dev.fmhy.nav.Tab
@@ -143,7 +152,9 @@ import io.github.omeg4dev.fmhy.ui.common.displayTitle
 import io.github.omeg4dev.fmhy.ui.common.sectionDisplayTitle
 import io.github.omeg4dev.fmhy.ui.common.sectionIcon
 import io.github.omeg4dev.fmhy.ui.check.VerdictCard
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
+import java.util.Locale
 import java.util.Objects
 import kotlinx.coroutines.launch
 
@@ -176,6 +187,7 @@ fun SearchScreen(
     val entrance = rememberListEntrance(remember(state.categories, state.groups) { Objects.hash(state.categories, state.groups) })
     val scope = rememberCoroutineScope()
     var showFiltersSheet by remember { mutableStateOf(false) }
+    var showSmartConfirmDialog by remember { mutableStateOf(false) }
     var categoriesExpanded by rememberSaveable(state.query) { mutableStateOf(false) }
 
     // New results start at the top: LazyList otherwise keeps the old position by key (BUG-11). The last shown
@@ -194,6 +206,10 @@ fun SearchScreen(
     val linkOpener = rememberLinkOpener(container, onShowSnackbar)
 
     val browserPrefs by container.settingsRepository.browserPrefs.collectAsStateWithLifecycle(initialValue = BrowserPrefs())
+    val dataUsagePrefs by container.settingsRepository.dataUsagePrefs.collectAsStateWithLifecycle(initialValue = DataUsagePrefs())
+    val networkKind by remember(container) {
+        runCatching { container.networkMonitor.kind }.getOrElse { MutableStateFlow(NetworkKind.NONE) }
+    }.collectAsStateWithLifecycle()
     val liveQuery = viewModel.queryText
     val encodedQuery = remember(liveQuery) {
         val plain = QueryEdit.split(liveQuery).free.trim()
@@ -341,22 +357,52 @@ fun SearchScreen(
                     label = { Text(if (activeFilterCount > 0) "Filters · $activeFilterCount" else "Filters") },
                 )
 
+                val nextMode = when (state.mode) {
+                    MatchMode.FUZZY -> MatchMode.EXACT
+                    MatchMode.EXACT -> if (BuildConfig.SMART_SEARCH_ENABLED) MatchMode.SMART else MatchMode.FUZZY
+                    MatchMode.SMART -> MatchMode.FUZZY
+                }
+                val modeLabel = when (state.mode) {
+                    MatchMode.FUZZY -> "Fuzzy"
+                    MatchMode.EXACT -> "Exact"
+                    MatchMode.SMART -> "Smart"
+                }
+                val modeIcon = when (state.mode) {
+                    MatchMode.FUZZY -> Icons.Outlined.AutoFixHigh
+                    MatchMode.EXACT -> Icons.Outlined.FormatQuote
+                    MatchMode.SMART -> Icons.Outlined.Psychology
+                }
+                val modeDescription = when (state.mode) {
+                    MatchMode.FUZZY -> "Fuzzy match, tap for exact"
+                    MatchMode.EXACT -> if (BuildConfig.SMART_SEARCH_ENABLED) "Exact match, tap for smart search" else "Exact match, tap for fuzzy"
+                    MatchMode.SMART -> "Smart search, tap for fuzzy"
+                }
                 FilterChip(
-                    selected = state.exact,
+                    selected = state.mode != MatchMode.FUZZY,
                     onClick = {
-                        haptics.toggle(!state.exact)
-                        viewModel.setExact(!state.exact)
+                        haptics.toggle(nextMode != MatchMode.FUZZY)
+                        if (nextMode == MatchMode.SMART &&
+                            (state.smartState is SmartState.NotInstalled || state.smartState is SmartState.Failed)
+                        ) {
+                            showSmartConfirmDialog = true
+                        } else {
+                            viewModel.setMode(nextMode)
+                        }
                     },
                     leadingIcon = {
-                        Icon(
-                            if (state.exact) Icons.Outlined.FormatQuote else Icons.Outlined.AutoFixHigh,
-                            contentDescription = null,
-                        )
+                        Icon(modeIcon, contentDescription = null)
                     },
-                    label = { Text(if (state.exact) "Exact" else "Fuzzy") },
+                    label = { Text(modeLabel) },
                     modifier = Modifier.semantics {
-                        contentDescription = if (state.exact) "Exact match, tap for fuzzy" else "Fuzzy match, tap for exact"
+                        contentDescription = modeDescription
                     },
+                )
+            }
+
+            if (BuildConfig.SMART_SEARCH_ENABLED && state.mode == MatchMode.SMART && state.smartState !is SmartState.Ready) {
+                SmartSearchStatusLine(
+                    smartState = state.smartState,
+                    onRetry = { showSmartConfirmDialog = true },
                 )
             }
 
@@ -610,6 +656,7 @@ fun SearchScreen(
                                                     onOpenUrl = { linkOpener.openUrl(it) },
                                                     onShowSnackbar = onShowSnackbar,
                                                     markSaved = true,
+                                                    related = hit.related,
                                                     footer = if (hit.extraLabel != null && hit.extraHl != null) {
                                                         { MatchLine(hit) }
                                                     } else {
@@ -736,6 +783,142 @@ fun SearchScreen(
 
     UnsafeWarningDialog(linkOpener)
     CriticalNoteDialog(linkOpener)
+
+    if (showSmartConfirmDialog) {
+        val mobileWifiBlocked = dataUsagePrefs.appDataWifiOnly && networkKind == NetworkKind.MOBILE
+        val sizeMb = formatDecimalMb(SmartSearchManager.SIZE_BYTES)
+        AlertDialog(
+            onDismissRequest = {
+                showSmartConfirmDialog = false
+                viewModel.setMode(MatchMode.FUZZY)
+            },
+            title = { Text("Smart search") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Smart search finds sites by meaning, not only by matching words. " +
+                            "It downloads about $sizeMb MB once and runs on your phone. Download?"
+                    )
+                    if (mobileWifiBlocked) {
+                        Text("Wi-Fi only is on and you are on mobile data.")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSmartConfirmDialog = false
+                        viewModel.setMode(MatchMode.SMART)
+                        viewModel.downloadSmartSearch(useMobileData = mobileWifiBlocked)
+                    }
+                ) {
+                    Text(if (mobileWifiBlocked) "Use mobile data" else "Download")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showSmartConfirmDialog = false
+                        viewModel.setMode(MatchMode.FUZZY)
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+private fun formatDecimalMb(bytes: Long): String =
+    String.format(Locale.US, "%.1f", bytes / 1_000_000.0)
+
+@Composable
+private fun SmartSearchStatusLine(
+    smartState: SmartState,
+    onRetry: () -> Unit,
+) {
+    when (smartState) {
+        is SmartState.Downloading -> {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                if (smartState.total > 0) {
+                    LinearProgressIndicator(
+                        progress = { (smartState.bytes.toFloat() / smartState.total).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                val downloadedMb = formatDecimalMb(smartState.bytes)
+                val totalMb = formatDecimalMb(if (smartState.total > 0) smartState.total else SmartSearchManager.SIZE_BYTES)
+                Text(
+                    text = "Downloading smart search · $downloadedMb / $totalMb MB",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        is SmartState.Indexing -> {
+            val percent = if (smartState.total > 0) {
+                ((smartState.done * 100L) / smartState.total).toInt().coerceIn(0, 100)
+            } else {
+                0
+            }
+            Text(
+                text = "Preparing smart search · $percent %",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+        is SmartState.Failed -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "Smart search download failed",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onRetry) {
+                    Text("Retry")
+                }
+            }
+        }
+        SmartState.NotInstalled -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "Smart search not downloaded",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onRetry) {
+                    Text("Download")
+                }
+            }
+        }
+        is SmartState.Ready -> Unit
+    }
 }
 
 /** Plain search words of [query]: operators (`in:`, `is:`, `site:`), excludes and quotes dropped. */

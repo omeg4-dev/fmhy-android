@@ -330,12 +330,30 @@ class SearchViewModelTest {
         val vm = SearchViewModel("stremio", store, engine, settings)
         vm.uiState.filter { it.hasSearched }.first()
         assertEquals(MatchMode.FUZZY, engine.lastMode)
-        vm.setExact(true)
-        vm.uiState.filter { it.exact }.first()
+        vm.setMode(MatchMode.EXACT)
+        vm.uiState.filter { it.mode == MatchMode.EXACT }.first()
         engine.queries.filter { it.size >= 2 || engine.lastMode == MatchMode.EXACT }.first()
         kotlinx.coroutines.delay(200)
         assertEquals(MatchMode.EXACT, engine.lastMode)
         assertTrue(settings.homePrefs.first().searchExact)
+    }
+
+    @Test
+    fun smartModeReachesTheEngineAndRespectsFeatureFlag() = runTest {
+        val store = FakeDatasetStore()
+        val engine = FakeSearchEngine(store)
+        val settings = FakeSettingsRepository()
+        val vmEnabled = SearchViewModel("stremio", store, engine, settings, smartEnabled = true)
+        vmEnabled.uiState.filter { it.hasSearched }.first()
+        vmEnabled.setMode(MatchMode.SMART)
+        vmEnabled.uiState.filter { it.mode == MatchMode.SMART }.first()
+        engine.queries.filter { engine.lastMode == MatchMode.SMART }.first()
+        assertEquals(MatchMode.SMART, engine.lastMode)
+        assertTrue(settings.homePrefs.first().searchSmart)
+
+        // When feature flag is off, searchSmart falls back to FUZZY
+        val vmDisabled = SearchViewModel("stremio", store, engine, settings, smartEnabled = false)
+        assertEquals(MatchMode.FUZZY, vmDisabled.uiState.filter { it.hasSearched }.first().mode)
     }
 
     @Test
