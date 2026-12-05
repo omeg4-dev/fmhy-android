@@ -93,6 +93,12 @@ def allow_permission(ns) -> bool:
             tap_xy(n.x, n.y)
             time.sleep(1)
             return True
+    if any(n.text == "Turn on Christmas mode?" for n in ns):
+        btn = find("No thanks", ns)
+        if btn:
+            tap_xy(btn.x, btn.y)
+            time.sleep(1)
+            return True
     return False
 
 
@@ -183,12 +189,19 @@ def launch_home() -> None:
 def tab_count(ns=None) -> int:
     ns = nodes() if ns is None else ns
     c = tab_counter(ns)
+    m = re.search(r"Tabs,\s*(\d+)\s+open", c.desc or c.summary)
+    if m:
+        return int(m.group(1))
     return int((c.text or c.summary).strip("{}"))
 
 
 def tab_counter(ns):
     for n in ns:
-        if n.y < 320 and "long" in n.flags and re.fullmatch(r"\{?\d+\}?", n.text or n.summary):
+        if n.y < 320 and (
+            re.match(r"Tabs,\s*\d+\s+open", n.desc)
+            or ("long" in n.flags and (re.fullmatch(r"\{?\d+\}?", n.text or n.summary)
+                or re.search(r"Tabs,\s*\d+\s+open", n.summary)))
+        ):
             return n
     raise Fail("tab counter not found in the browser bar")
 
@@ -554,11 +567,12 @@ def whats_new():
     """What's new (Recent changes): open, open a filter, close; also via the shortcut intent."""
     launch_home()
     tap("Recent changes", desc=True, settle=2)
-    wait("All changes")
-    tap("Added to FMHY", settle=2)
+    wait("Open feed")
+    tap("New sites", settle=2)
     ns = wait("Search changes")
-    check(any(re.fullmatch(r"\d+ new", n.text) for n in ns), 'filtered list has no "N new" chip')
+    check(any(re.fullmatch(r"\+ \d+", n.text) for n in ns), 'filtered list has no "+ N" chip')
     key("KEYCODE_BACK")
+    wait("Open feed")
     key("KEYCODE_BACK")
     wait("Wiki")
     adb("shell", "am", "force-stop", PKG)
