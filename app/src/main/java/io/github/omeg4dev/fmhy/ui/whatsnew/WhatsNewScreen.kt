@@ -39,6 +39,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,10 +53,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.omeg4dev.fmhy.FollowingNavKey
+import io.github.omeg4dev.fmhy.LocalBottomBarController
 import io.github.omeg4dev.fmhy.SectionNavKey
 import io.github.omeg4dev.fmhy.data.NotificationPrefs
 import io.github.omeg4dev.fmhy.data.model.ChangeItem
@@ -127,12 +130,29 @@ fun WhatsNewScreen(
     // Hub -> feed is internal state so the system back from the feed lands on the hub again.
     var inFeed by rememberSaveable { mutableStateOf(!startInHub) }
     var searchText by rememberSaveable { mutableStateOf("") }
+    var preDrillTypeNames by rememberSaveable { mutableStateOf<List<String>?>(null) }
     val showFeed = inFeed || searchText.isNotBlank()
+    val bottomBarController = LocalBottomBarController.current
+    DisposableEffect(showFeed, bottomBarController) {
+        if (!showFeed) {
+            bottomBarController.show()
+            bottomBarController.setAutoHideEnabled(false)
+        } else {
+            bottomBarController.setAutoHideEnabled(true)
+        }
+        onDispose {
+            bottomBarController.setAutoHideEnabled(true)
+        }
+    }
     fun backToHub() {
         inFeed = false
         searchText = ""
         viewModel.setQuery("")
-        viewModel.setScope(WhatsNewScope.All)
+        preDrillTypeNames?.let { names ->
+            val restored = names.mapNotNull { n -> ChangeKind.entries.firstOrNull { it.name == n } }.toSet()
+            viewModel.setTypes(restored)
+            preDrillTypeNames = null
+        }
     }
     BackHandler(enabled = startInHub && showFeed) { backToHub() }
 
@@ -176,6 +196,7 @@ fun WhatsNewScreen(
                         "What's new"
                     } else when {
                         state.types.isEmpty() || state.types == ChangeKind.entries.toSet() -> "All changes"
+                        state.types == WhatsNewGrouping.DEFAULT_TYPES -> "All but edits"
                         state.types.size == 1 -> state.types.first().label()
                         else -> "What's new"
                     }
@@ -187,10 +208,10 @@ fun WhatsNewScreen(
                     }
                     val note = historyNote(state.period, state.historyStartTs, nowSec)
                     val topBarSubtitle = if (!showFeed) {
-                        "From fmhy/edit · $periodSubtitle" + (note?.let { " · $it" } ?: "")
+                        "fmhy/edit · $periodSubtitle" + (note?.let { " · $it" } ?: "")
                     } else {
                         val feedPeriod = periodSubtitle.replaceFirstChar { it.uppercaseChar() }
-                        "$feedPeriod · ${state.totalCards}" + (note?.let { " · $it" } ?: "")
+                        "$feedPeriod · ${state.activeCards} shown" + (note?.let { " · $it" } ?: "")
                     }
                     Column {
                         Text(
@@ -201,6 +222,8 @@ fun WhatsNewScreen(
                             text = topBarSubtitle,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
@@ -264,13 +287,24 @@ fun WhatsNewScreen(
             Column(modifier = Modifier.fillMaxSize()) {
             WhatsNewSearchField(
                 text = searchText,
-                onChange = {
+                onChange = { next ->
                     // A search from the hub looks through every kind, including edits.
-                    if (!showFeed && it.isNotBlank()) viewModel.setTypes(emptySet())
-                    searchText = it
-                    viewModel.setQuery(it)
+                    if (!inFeed && searchText.isBlank() && next.isNotBlank()) {
+                        preDrillTypeNames = state.types.map { it.name }
+                        viewModel.setTypes(emptySet())
+                    } else if (!inFeed && searchText.isNotBlank() && next.isBlank()) {
+                        preDrillTypeNames?.let { names ->
+                            val restored = names.mapNotNull { n -> ChangeKind.entries.firstOrNull { it.name == n } }.toSet()
+                            viewModel.setTypes(restored)
+                            preDrillTypeNames = null
+                        }
+                    }
+                    searchText = next
+                    viewModel.setQuery(next)
                 },
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
+                trailingBadge = if (showFeed) feedFilterBadge(state.period, state.scope) else null,
+                onTrailingBadgeClick = { showFilterSheet = true },
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (!showFeed) {
@@ -279,31 +313,49 @@ fun WhatsNewScreen(
                     onSetPeriod = {
                         haptics.tick()
                         viewModel.setPeriod(it)
+                        viewModel.commitFilters()
                     },
-                    onOpenAll = {
-                        viewModel.setTypes(emptySet())
-                        inFeed = true
-                    },
-                    onOpenKind = {
-                        viewModel.setTypes(setOf(it))
-                        inFeed = true
-                    },
-                    onOpenScope = {
-                        viewModel.setTypes(WhatsNewGrouping.DEFAULT_TYPES)
+                    onSetScope = {
+                        haptics.tick()
                         viewModel.setScope(it)
+                        viewModel.commitFilters()
+                    },
+                    onChooseSections = { showSectionsSheet = true },
+                    onOpenAll = {
+                        preDrillTypeNames = null
                         inFeed = true
                     },
-                    onOpenCard = ::openCard,
+                    onOpenKind = { kind ->
+                        preDrillTypeNames = state.types.map { it.name }
+                        viewModel.setTypes(setOf(kind))
+                        inFeed = true
+                    },
+                    onToggleEdits = { included ->
+                        haptics.toggle(included)
+                        viewModel.setEditsIncluded(included)
+                    },
+                    onSetRemember = { enabled ->
+                        haptics.toggle(enabled)
+                        viewModel.setRememberFilters(enabled)
+                    },
+                    onResetFilters = {
+                        haptics.tick()
+                        viewModel.resetToDefaults()
+                    },
+                    onManageFollowing = actualOnNavigateToFollowing,
                 )
             } else
             Column(modifier = Modifier.fillMaxSize()) {
+                val editsIncluded = state.types.isEmpty() || ChangeKind.EDITED in state.types
+                val allChipCount = if (editsIncluded) state.totalCards else state.nonEditCards
                 KindFilterChips(
                     counts = state.counts,
-                    total = state.totalCards,
+                    allCount = allChipCount,
                     selectedTypes = state.types,
                     onSelectAll = {
                         haptics.tick()
-                        viewModel.setTypes(emptySet())
+                        val target = if (editsIncluded) emptySet() else WhatsNewGrouping.DEFAULT_TYPES
+                        viewModel.setTypes(target)
                         viewModel.commitFilters()
                     },
                     onSelectKind = { kind ->
@@ -314,6 +366,15 @@ fun WhatsNewScreen(
                             viewModel.setTypes(setOf(kind))
                         }
                         viewModel.commitFilters()
+                    },
+                    onToggleEdits = {
+                        haptics.tick()
+                        if (state.types == setOf(ChangeKind.EDITED)) {
+                            viewModel.setTypes(WhatsNewGrouping.DEFAULT_TYPES)
+                            viewModel.commitFilters()
+                        } else {
+                            viewModel.setEditsIncluded(!editsIncluded)
+                        }
                     },
                 )
 
@@ -489,7 +550,7 @@ fun WhatsNewScreen(
         }
     }
 
-    if (showFilterSheet && showFeed) {
+    if (showFilterSheet) {
         FiltersBottomSheet(
             state = state,
             onDismiss = { showFilterSheet = false },
@@ -546,15 +607,10 @@ fun WhatsNewScreen(
             is WhatsNewScope.Sections -> s.sections
             else -> emptySet()
         }
-        val countsBySection = remember(state.dayGroups) {
-            state.dayGroups.flatMap { it.cards }
-                .groupingBy { it.sectionId }
-                .eachCount()
-        }
         ChooseSectionsBottomSheet(
             availableSections = state.availableSections,
             selectedSections = selectedSectionIds,
-            countsBySection = countsBySection,
+            countsBySection = state.sectionCounts,
             onToggleSection = { sectionId ->
                 haptics.toggle(sectionId !in selectedSectionIds)
                 viewModel.toggleSectionScope(sectionId)
@@ -698,6 +754,16 @@ fun WhatsNewScreen(
             onDismiss = { promptState.showPrompt = false },
         )
     }
+}
+
+private fun feedFilterBadge(period: WhatsNewPeriod, scope: WhatsNewScope): String {
+    val scopeLabel = when (scope) {
+        is WhatsNewScope.All -> "All"
+        is WhatsNewScope.Following -> "Following"
+        is WhatsNewScope.Saved -> "Saved"
+        is WhatsNewScope.Sections -> "${scope.sections.size} sec"
+    }
+    return "${periodCompactLabel(period)} · $scopeLabel"
 }
 
 @Composable

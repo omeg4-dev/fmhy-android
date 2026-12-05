@@ -5,6 +5,22 @@ import io.github.omeg4dev.fmhy.data.model.ChangeKind
 fun filtersAreCustom(period: WhatsNewPeriod, types: Set<ChangeKind>, scope: WhatsNewScope): Boolean =
     period != WhatsNewPeriod.WEEK || types != WhatsNewGrouping.DEFAULT_TYPES || scope !is WhatsNewScope.All
 
+/** Toggle ChangeKind.EDITED in/out of [current], collapsing full selection to emptySet ("All types"). */
+fun toggleEditsFilter(current: Set<ChangeKind>, included: Boolean): Set<ChangeKind> =
+    if (included) {
+        if (current.isEmpty() || (current + ChangeKind.EDITED) == ChangeKind.entries.toSet()) {
+            emptySet()
+        } else {
+            current + ChangeKind.EDITED
+        }
+    } else {
+        if (current.isEmpty()) {
+            WhatsNewGrouping.DEFAULT_TYPES
+        } else {
+            current - ChangeKind.EDITED
+        }
+    }
+
 data class WhatsNewFilterPrefs(
     val remember: Boolean = false,
     val period: WhatsNewPeriod = WhatsNewPeriod.WEEK,

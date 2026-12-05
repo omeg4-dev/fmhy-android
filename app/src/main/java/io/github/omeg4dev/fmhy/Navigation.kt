@@ -184,8 +184,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-fun interface BottomBarController {
+interface BottomBarController {
     fun show()
+    fun setAutoHideEnabled(enabled: Boolean) {}
+}
+
+fun BottomBarController(onShow: () -> Unit): BottomBarController = object : BottomBarController {
+    override fun show() = onShow()
 }
 
 val LocalBottomBarController = staticCompositionLocalOf { BottomBarController {} }
@@ -459,9 +464,17 @@ fun MainNavigation(intentFlow: SharedFlow<Intent>? = null) {
     }
 
     var isBarVisible by remember { mutableStateOf(true) }
+    var autoHideEnabled by remember { mutableStateOf(true) }
     val bottomBarController = remember {
-        BottomBarController {
-            isBarVisible = true
+        object : BottomBarController {
+            override fun show() {
+                isBarVisible = true
+            }
+
+            override fun setAutoHideEnabled(enabled: Boolean) {
+                autoHideEnabled = enabled
+                if (!enabled) isBarVisible = true
+            }
         }
     }
     val currentTopKey = nav.currentStack.lastOrNull()
@@ -472,6 +485,10 @@ fun MainNavigation(intentFlow: SharedFlow<Intent>? = null) {
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (!autoHideEnabled) {
+                    isBarVisible = true
+                    return Offset.Zero
+                }
                 if (available.y < -8f) {
                     isBarVisible = false
                 } else if (available.y > 8f) {

@@ -326,6 +326,10 @@ object WhatsNewGrouping {
             .filterValues { it.isNotEmpty() }
     }
 
+    /** Short comma-separated preview names for compact spotlight tiles on the hub. */
+    fun spotlightPreviewText(cards: List<ChangeCard>): String =
+        cards.take(2).joinToString(", ") { it.name }
+
     /**
      * Folds runs of >= [minRun] EDITED cards sharing `(sectionId, entry?.headingId)` into a single [FeedItem.EditFold]
      * at the position of the group's first card.

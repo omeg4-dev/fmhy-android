@@ -13,7 +13,9 @@ import io.github.omeg4dev.fmhy.data.user.Follow
 import io.github.omeg4dev.fmhy.data.user.UserStore
 import io.github.omeg4dev.fmhy.di.AppContainer
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers
@@ -38,9 +40,13 @@ data class WhatsNewUiState(
     val counts: Map<ChangeKind, Int> = emptyMap(),
     val previews: Map<ChangeKind, List<ChangeCard>> = emptyMap(),
     val totalCards: Int = 0,
+    val activeCards: Int = 0,
+    val nonEditCards: Int = 0,
     val dayGroups: ImmutableList<DayGroup> = persistentListOf(),
     val availableSections: ImmutableList<Section> = persistentListOf(),
+    val sectionCounts: ImmutableMap<String, Int> = persistentMapOf(),
     val hasFollows: Boolean = false,
+    val followCount: Int = 0,
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val oldestChangeTs: Long? = null,
@@ -266,6 +272,11 @@ class WhatsNewViewModel(
 
         // 3. Filter by types
         val afterTypeCards = WhatsNewGrouping.filterByTypes(afterTextCards, filter.types)
+        val nonEditCards = WhatsNewGrouping.filterByTypes(afterTextCards, WhatsNewGrouping.DEFAULT_TYPES).size
+        val sectionCounts = WhatsNewGrouping.filterByTypes(collapsedCards, filter.types)
+            .groupingBy { it.sectionId }
+            .eachCount()
+            .toImmutableMap()
 
         // 4. Group by day
         val dayGroups = WhatsNewGrouping.groupByDay(afterTypeCards).toImmutableList()
@@ -279,9 +290,13 @@ class WhatsNewViewModel(
             counts = counts,
             previews = previews,
             totalCards = totalCards,
+            activeCards = afterTypeCards.size,
+            nonEditCards = nonEditCards,
             dayGroups = dayGroups,
             availableSections = availableSections,
+            sectionCounts = sectionCounts,
             hasFollows = follows.isNotEmpty(),
+            followCount = follows.count { !it.excluded },
             isLoading = filter.loading,
             isRefreshing = filter.refreshing,
             oldestChangeTs = oldestTs,
@@ -331,6 +346,11 @@ class WhatsNewViewModel(
 
     fun clearTypes() {
         types.value = emptySet()
+    }
+
+    fun setEditsIncluded(included: Boolean) {
+        types.value = toggleEditsFilter(types.value, included)
+        commitFilters()
     }
 
     fun setScope(newScope: WhatsNewScope) {

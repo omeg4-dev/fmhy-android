@@ -166,4 +166,16 @@ class WhatsNewDigestTest {
         assertEquals(0.2f, segments[2].second, 1e-4f)
         assertEquals(0.5f, segments[3].second, 1e-4f)
     }
+
+    @Test
+    fun spotlightPreviewTextJoinsAtMostTwoNames() {
+        assertEquals("", WhatsNewGrouping.spotlightPreviewText(emptyList()))
+        assertEquals("Name a1", WhatsNewGrouping.spotlightPreviewText(listOf(makeCard("a1", 10L, ChangeKind.ADDED))))
+        val two = listOf(
+            makeCard("a1", 20L, ChangeKind.ADDED),
+            makeCard("a2", 15L, ChangeKind.ADDED),
+            makeCard("a3", 10L, ChangeKind.ADDED),
+        )
+        assertEquals("Name a1, Name a2", WhatsNewGrouping.spotlightPreviewText(two))
+    }
 }

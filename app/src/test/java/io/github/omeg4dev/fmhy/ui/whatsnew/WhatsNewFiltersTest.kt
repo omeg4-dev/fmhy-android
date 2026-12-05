@@ -233,4 +233,21 @@ class WhatsNewFiltersTest {
         assertEquals(WhatsNewGrouping.DEFAULT_TYPES, resolvedTypeBogus.types)
         assertEquals(storedRemembered.remember, resolvedTypeBogus.remember)
     }
+
+    @Test
+    fun testToggleEditsFilter() {
+        // Default -> include edits -> emptySet (All types)
+        assertEquals(emptySet<ChangeKind>(), toggleEditsFilter(WhatsNewGrouping.DEFAULT_TYPES, included = true))
+        // All types (emptySet) -> exclude edits -> DEFAULT_TYPES
+        assertEquals(WhatsNewGrouping.DEFAULT_TYPES, toggleEditsFilter(emptySet(), included = false))
+        // Subset -> include edits adds EDITED, exclude edits removes only EDITED
+        assertEquals(
+            setOf(ChangeKind.ADDED, ChangeKind.EDITED),
+            toggleEditsFilter(setOf(ChangeKind.ADDED), included = true),
+        )
+        assertEquals(
+            setOf(ChangeKind.ADDED),
+            toggleEditsFilter(setOf(ChangeKind.ADDED, ChangeKind.EDITED), included = false),
+        )
+    }
 }
