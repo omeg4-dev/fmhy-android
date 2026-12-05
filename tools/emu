@@ -11,6 +11,7 @@ implicitly (reset would wipe its app data); set ANDROID_SERIAL to target one on 
   emu log mark | log crashes          clear logcat / print crashes, ANRs, StrictMode, our E/ lines
   emu install [--flavor github|fdroid]
   emu start | stop | reset            launch / force-stop / pm clear
+  emu hide [--timeout 90]             move the emulator windows to Hyprland's hidden special:emu workspace
 """
 from __future__ import annotations
 
@@ -344,6 +345,73 @@ def cmd_reset(a) -> int:
     return 0 if ok else 1
 
 
+HIDE_WS = "special:emu"
+
+
+def emulator_windows() -> list[dict]:
+    import json
+    r = subprocess.run(["hyprctl", "-j", "clients"], capture_output=True, text=True)
+    if r.returncode != 0:
+        return []
+    return [c for c in json.loads(r.stdout or "[]") if c.get("class") == "Emulator"]
+
+
+def focused_workspaces() -> set[str]:
+    import json
+    mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True).stdout or "[]")
+    return {m["activeWorkspace"]["name"] for m in mons if m.get("focused")}
+
+
+def refocus_after_hide(ws: set[str]) -> None:
+    """A silent move keeps keyboard focus on the hidden emulator; hand it back to the last-used window of ws."""
+    import json
+    active = json.loads(subprocess.run(["hyprctl", "-j", "activewindow"], capture_output=True, text=True).stdout or "{}")
+    if active.get("class") != "Emulator":
+        return
+    clients = json.loads(subprocess.run(["hyprctl", "-j", "clients"], capture_output=True, text=True).stdout or "[]")
+    cands = [c for c in clients if c.get("class") != "Emulator" and c["workspace"]["name"] in ws]
+    if cands:
+        target = min(cands, key=lambda c: c.get("focusHistoryID", 1 << 30))
+        subprocess.run(["hyprctl", "dispatch", f'hl.dsp.focus({{ window = "address:{target["address"]}" }})'],
+                       capture_output=True)
+
+
+def cmd_hide(a) -> int:
+    """Move every emulator window to the hidden special:emu workspace, without changing focus."""
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        print("hide: not in Hyprland, skipped")
+        return 0
+    deadline = time.monotonic() + a.timeout
+    seen_main_at: float | None = None
+    moved: set[str] = set()
+    home_ws: set[str] = set()
+    while time.monotonic() < deadline:
+        for c in emulator_windows():
+            if c["title"].startswith("Android Emulator") and seen_main_at is None:
+                seen_main_at = time.monotonic()
+            if c["workspace"]["name"] != HIDE_WS:
+                home_ws = home_ws or focused_workspaces()
+                subprocess.run(["hyprctl", "dispatch", f'hl.dsp.window.move({{ workspace = "{HIDE_WS}", '
+                                f'silent = true, window = "address:{c["address"]}" }})'],
+                               capture_output=True)
+                moved.add(c["address"])
+        # The extended-controls window opens a moment after the main one; keep sweeping briefly.
+        if seen_main_at is not None and time.monotonic() - seen_main_at > 5:
+            break
+        time.sleep(0.5)
+    if home_ws:
+        refocus_after_hide(home_ws)
+    left = [c["title"] for c in emulator_windows() if c["workspace"]["name"] != HIDE_WS]
+    if seen_main_at is None:
+        print(f"hide: no emulator window within {a.timeout:g}s")
+        return 1
+    if left:
+        print(f"hide: still visible: {left}")
+        return 1
+    print(f"hide: emulator on {HIDE_WS} ({len(moved)} moved)")
+    return 0
+
+
 def main() -> int:
     global SERIAL
     p = argparse.ArgumentParser(prog="emu", description=__doc__,
@@ -362,7 +430,10 @@ def main() -> int:
     s.set_defaults(fn=cmd_install)
     for name, fn in (("start", cmd_start), ("stop", cmd_stop), ("reset", cmd_reset)):
         sub.add_parser(name).set_defaults(fn=fn)
+    s = sub.add_parser("hide"); s.add_argument("--timeout", type=float, default=90); s.set_defaults(fn=cmd_hide)
     a = p.parse_args()
+    if a.cmd == "hide":
+        return a.fn(a)
     SERIAL = pick_serial()
     return a.fn(a)
 
