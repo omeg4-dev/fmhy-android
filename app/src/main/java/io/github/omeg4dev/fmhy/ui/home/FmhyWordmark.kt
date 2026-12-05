@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import io.github.omeg4dev.fmhy.browser.animationsOn
 import io.github.omeg4dev.fmhy.theme.LocalIsDarkTheme
 import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -58,13 +59,69 @@ private val WORD_COLORS = listOf(
     Color(0xFFFFC14D),
 )
 
+private val CHRISTMAS_RED_LIGHT = Color(0xFFC62828)
+private val CHRISTMAS_GREEN_LIGHT = Color(0xFF2E7D32)
+private val CHRISTMAS_RED_DARK = Color(0xFFEF5350)
+private val CHRISTMAS_GREEN_DARK = Color(0xFF66BB6A)
+
+private val CHRISTMAS_WORD_COLORS_LIGHT = listOf(
+    CHRISTMAS_RED_LIGHT,
+    CHRISTMAS_GREEN_LIGHT,
+    CHRISTMAS_RED_LIGHT,
+    CHRISTMAS_GREEN_LIGHT,
+)
+
+private val CHRISTMAS_WORD_COLORS_DARK = listOf(
+    CHRISTMAS_RED_DARK,
+    CHRISTMAS_GREEN_DARK,
+    CHRISTMAS_RED_DARK,
+    CHRISTMAS_GREEN_DARK,
+)
+
+private val CHRISTMAS_SHIMMER_LIGHT = Color(0xFFB8780A)
+private val CHRISTMAS_SHIMMER_DARK = Color(0xFFFFCA4F)
+
+internal data class WordmarkPalette(
+    val idle: List<Color>,
+    val sweepStart: List<Color>,
+    val sweepPeak: List<Color>,
+)
+
+/** Resolves resting and tap-sweep colors for the 4 FMHY wordmark segments. */
+internal fun wordmarkPalette(
+    christmas: Boolean,
+    isDark: Boolean,
+    expanded: Boolean,
+    baseColor: Color,
+): WordmarkPalette {
+    if (christmas) {
+        val festive = if (isDark) CHRISTMAS_WORD_COLORS_DARK else CHRISTMAS_WORD_COLORS_LIGHT
+        val shimmer = if (isDark) CHRISTMAS_SHIMMER_DARK else CHRISTMAS_SHIMMER_LIGHT
+        return WordmarkPalette(
+            idle = festive,
+            sweepStart = festive,
+            sweepPeak = List(WORDS.size) { shimmer },
+        )
+    }
+    val idle = if (expanded) WORD_COLORS else List(WORDS.size) { baseColor }
+    return WordmarkPalette(
+        idle = idle,
+        sweepStart = List(WORDS.size) { baseColor },
+        sweepPeak = WORD_COLORS,
+    )
+}
+
+private class SweepJobRef(var job: Job? = null)
+
 /**
  * The Home title. Tap: a colourful wave runs across the letters with a small bounce.
  * Hold: toggles spelling out "FreeMediaHeckYeah", staying expanded until held again. Survives rotation.
+ * When [christmas] is true, letters rest in alternating red and green and shimmer gold on tap.
  */
 @Composable
 fun FmhyWordmark(
     modifier: Modifier = Modifier,
+    christmas: Boolean = false,
     snow: WordmarkSnowState? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -73,18 +130,34 @@ fun FmhyWordmark(
     val density = LocalDensity.current
     val isDark = LocalIsDarkTheme.current
     val currentSnow by rememberUpdatedState(snow)
+    val currentChristmas by rememberUpdatedState(christmas)
+    val currentIsDark by rememberUpdatedState(isDark)
     val bounce = remember { FloatAnimatable(1f) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val baseColor = LocalContentColor.current
+    val currentBaseColor by rememberUpdatedState(baseColor)
 
     val wordColors = remember {
-        List(4) { Animatable(baseColor) }
+        val initial = wordmarkPalette(
+            christmas = christmas,
+            isDark = isDark,
+            expanded = expanded,
+            baseColor = baseColor,
+        )
+        List(WORDS.size) { index -> Animatable(initial.idle[index]) }
     }
+    val sweepRef = remember { SweepJobRef() }
 
-    LaunchedEffect(expanded, baseColor) {
+    LaunchedEffect(christmas, isDark, baseColor) {
+        sweepRef.job?.cancel()
+        val palette = wordmarkPalette(
+            christmas = christmas,
+            isDark = isDark,
+            expanded = expanded,
+            baseColor = baseColor,
+        )
         wordColors.forEachIndexed { index, anim ->
-            val target = if (expanded) WORD_COLORS[index] else baseColor
-            anim.snapTo(target)
+            anim.snapTo(palette.idle[index])
         }
     }
 
@@ -100,14 +173,20 @@ fun FmhyWordmark(
     }
 
     fun playSweep(isExpanded: Boolean) {
-        scope.launch {
+        val palette = wordmarkPalette(
+            christmas = currentChristmas,
+            isDark = currentIsDark,
+            expanded = isExpanded,
+            baseColor = currentBaseColor,
+        )
+        sweepRef.job?.cancel()
+        sweepRef.job = scope.launch {
             wordColors.forEachIndexed { index, anim ->
                 launch {
                     delay(index * 180L)
-                    val idle = if (isExpanded) WORD_COLORS[index] else baseColor
-                    anim.snapTo(baseColor)
-                    anim.animateTo(WORD_COLORS[index], tween(350))
-                    anim.animateTo(idle, tween(350))
+                    anim.snapTo(palette.sweepStart[index])
+                    anim.animateTo(palette.sweepPeak[index], tween(350))
+                    anim.animateTo(palette.idle[index], tween(350))
                 }
             }
         }

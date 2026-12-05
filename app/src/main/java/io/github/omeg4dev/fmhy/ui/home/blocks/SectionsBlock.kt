@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,11 +29,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.omeg4dev.fmhy.ui.common.displayTitle
 import io.github.omeg4dev.fmhy.ui.common.ListEntrance
 import io.github.omeg4dev.fmhy.ui.common.enterStaggerOrdered
 import io.github.omeg4dev.fmhy.ui.common.sectionIcon
 import io.github.omeg4dev.fmhy.ui.home.SectionGroup
+
+internal val SectionDescriptionLineHeight = 17.sp
+internal val SectionDescriptionTopGap = 2.dp
+internal val SectionCountTopGap = 4.dp
 
 fun LazyListScope.sectionsBlock(
     sectionGroups: List<SectionGroup>,
@@ -139,6 +145,7 @@ fun LazyListScope.sectionsBlock(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (section.id == "news-and-posts" && unreadPosts > 0) {
+                                    Spacer(Modifier.height(SectionDescriptionTopGap))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(
                                             modifier = Modifier
@@ -154,15 +161,19 @@ fun LazyListScope.sectionsBlock(
                                     }
                                 }
                                 if (section.description.isNotBlank()) {
+                                    Spacer(Modifier.height(SectionDescriptionTopGap))
                                     Text(
                                         text = section.description,
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            lineHeight = SectionDescriptionLineHeight,
+                                        ),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 if (section.entryCount > 0) {
+                                    Spacer(Modifier.height(SectionCountTopGap))
                                     Text(
                                         text = "${"%,d".format(section.entryCount)} sites",
                                         style = MaterialTheme.typography.labelMedium,

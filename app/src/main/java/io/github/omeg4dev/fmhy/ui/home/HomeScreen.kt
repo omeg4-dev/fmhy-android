@@ -323,7 +323,10 @@ fun HomeScreen(
                                 modifier = Modifier.size(28.dp),
                             )
                             Spacer(Modifier.width(10.dp))
-                            FmhyWordmark(snow = if (christmasActive) wordmarkSnow else null)
+                            FmhyWordmark(
+                                christmas = christmasActive,
+                                snow = if (christmasActive) wordmarkSnow else null,
+                            )
                         }
                     }
                 },
