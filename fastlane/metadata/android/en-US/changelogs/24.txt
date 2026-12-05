@@ -1,0 +1,9 @@
+- Smart search by meaning (opt-in 6.9 MB download)
+- Link Checker: live steps, redirects and VirusTotal
+- Download scans: ZIP/APK contents, VT+HA, auto-upload
+- Reworked What's new hub, previews and compact feed
+- Seasonal Christmas mode with snow, palette and icon
+- Redesigned browser top bar and download banner
+- Saved highlights, folder icons and move-to sheet
+- Settings search sits inside the list above rows
+- NSFW categories match sections, with full-list note
