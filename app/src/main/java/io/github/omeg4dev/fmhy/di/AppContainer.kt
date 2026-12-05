@@ -716,11 +716,11 @@ class DefaultAppContainer(
     override fun initialize() {
         proxyManager.start()
         fmhyXSync?.start()
-        if (BuildConfig.SMART_SEARCH_ENABLED) {
-            smartSearchManager.start()
-        }
         appScope.launch(Dispatchers.IO) {
             try {
+                if (BuildConfig.SMART_SEARCH_ENABLED) {
+                    smartSearchManager.start()
+                }
                 downloads.start()
                 vtChecks.load()
                 newBadgeStore.load()
