@@ -181,8 +181,8 @@ def _extract_bullets(body: str) -> list[str]:
         if len(bullets) == 3:
             break
 
-    if len(bullets) < 3:
-        raise ReleaseError(f"Expected at least 3 release bullets under '### What's new', got {len(bullets)}")
+    if not bullets:  # patch releases may list only one or two; none at all means the body changed shape
+        raise ReleaseError("Expected at least 1 release bullet under '### What's new', got 0")
     return bullets
 
 

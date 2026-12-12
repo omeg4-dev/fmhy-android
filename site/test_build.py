@@ -58,3 +58,20 @@ def test_missing_whats_new_heading_raises() -> None:
     data["body"] = "Just a release body without the expected heading.\n- First item\n- Second item\n- Third item\n"
     with pytest.raises(ReleaseError, match="What's new"):
         parse_release(data)
+
+
+def test_patch_release_with_two_bullets() -> None:
+    data = json.loads((Path(__file__).parent / "tests" / "release-1.5.1.json").read_text(encoding="utf-8"))
+    rel = parse_release(data)
+    assert rel.label == "1.5.1"
+    assert rel.bullets == [
+        "Backticks no longer show around passwords in site descriptions",
+        "Site paths no longer show the section name twice",
+    ]
+
+
+def test_no_bullets_raises() -> None:
+    data = copy.deepcopy(_load_fixture())
+    data["body"] = "Summary.\n\n### What's new\n\n### Details\n- x\n"
+    with pytest.raises(ReleaseError, match="at least 1"):
+        parse_release(data)
