@@ -1,0 +1,2 @@
+- Backticks no longer show around passwords in site descriptions
+- Site paths no longer show the section name twice
