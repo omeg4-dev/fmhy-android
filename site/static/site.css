@@ -17,6 +17,7 @@
   --glow-opacity: .55;
   --brand-a: #3ee0c8;
   --brand-b: #c64bff;
+  --hover-glow: -10px 6px 24px -10px color-mix(in srgb, var(--brand-a) 80%, transparent), 10px -6px 24px -10px color-mix(in srgb, var(--brand-b) 80%, transparent);
   --brand-line: linear-gradient(90deg in oklch, transparent, var(--brand-a) 20%, var(--brand-b) 80%, transparent);
   --header-bg: color-mix(in srgb, var(--bg) 72%, transparent);
   --header-line: color-mix(in srgb, var(--line) 60%, transparent);
@@ -48,6 +49,7 @@
     --glow-opacity: .28;
     --brand-a: #0b7a6c;
     --brand-b: #a21caf;
+    --hover-glow: -10px 6px 24px -12px color-mix(in srgb, var(--brand-a) 60%, transparent), 10px -6px 24px -12px color-mix(in srgb, var(--brand-b) 60%, transparent);
     --phone-shadow: 0 0 0 1px #2a2a36, 0 0 0 2px #0a0a0f, 0 40px 80px -20px rgba(20, 20, 40, .25), 0 12px 24px -8px rgba(20, 20, 40, .18);
   }
 }
@@ -204,8 +206,6 @@ a {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  /* the logo's own teal / magenta split glow */
-  filter: drop-shadow(-2px 1px 5px color-mix(in srgb, var(--brand-a) 45%, transparent)) drop-shadow(2px -2px 5px color-mix(in srgb, var(--brand-b) 45%, transparent));
 }
 
 .site-nav {
@@ -251,10 +251,6 @@ a {
   font-weight: 500;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .3) inset, 0 6px 18px -8px color-mix(in srgb, var(--accent) 60%, transparent);
   transition: transform 160ms var(--ease), filter 160ms var(--ease);
-}
-
-.hdr-dl:hover {
-  filter: brightness(1.06);
 }
 
 .hdr-dl:active {
@@ -354,10 +350,6 @@ code {
   white-space: nowrap;
   cursor: pointer;
   transition: transform 160ms var(--ease), opacity 160ms var(--ease);
-}
-
-.btn:hover {
-  opacity: 0.92;
 }
 
 .btn:active {
@@ -1026,10 +1018,6 @@ code {
   transition: transform 160ms var(--ease), opacity 160ms var(--ease);
 }
 
-.link-card:hover {
-  opacity: 0.9;
-}
-
 .link-card:active {
   transform: scale(0.99);
 }
@@ -1398,6 +1386,41 @@ html.js .reveal.in {
 
   .footer-col a {
     min-height: 44px;
+  }
+}
+
+/* Hover glow: the logo's teal / magenta split, only on devices that really hover */
+.btn,
+.hdr-dl,
+.hdr-cta,
+.pill,
+.link-card {
+  transition: transform 160ms var(--ease), box-shadow 220ms var(--ease), border-color 220ms var(--ease), color 160ms var(--ease), filter 160ms var(--ease);
+}
+
+@media (hover: hover) {
+  .btn:hover,
+  .hdr-cta:hover,
+  .pill:hover,
+  .link-card:hover {
+    box-shadow: var(--hover-glow);
+  }
+
+  .btn-primary:hover {
+    box-shadow: var(--btn-shadow), var(--hover-glow);
+    filter: brightness(1.05);
+  }
+
+  .hdr-dl:hover {
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .3) inset, var(--hover-glow);
+    filter: brightness(1.05);
+  }
+
+  .btn-ghost:hover,
+  .hdr-cta:hover,
+  .pill:hover,
+  .link-card:hover {
+    border-color: color-mix(in srgb, var(--brand-a) 35%, var(--line-2));
   }
 }
 
