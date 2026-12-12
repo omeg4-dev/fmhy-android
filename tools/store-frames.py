@@ -16,12 +16,14 @@ GLOWS = [(0, 191, 165), (255, 64, 129), (76, 175, 80), (255, 179, 0), (41, 121, 
 
 FRAMES = [
     # (screenshot, headline, subline, glow colours, fraction of the screen skipped from the top)
-    ("raw-welcome.png", "The whole wiki,\nin your pocket", "21,000+ free sites · no account · no ads", (0, 6), 0),
-    ("raw-search.png", "Find anything\nin a second", "Offline, typo-proof search with smart filters", (1, 6), 0),
+    ("raw-welcome.png", "The whole wiki,\nin your pocket", "22,000+ free sites · no account · no ads", (0, 6), 0),
+    ("raw-search.png", "Find anything\nin a second", "Typo-proof search with smart filters", (1, 6), 0),
     ("raw-section.png", "The best sites,\nstarred", "Every section, in FMHY's own order", (3, 5), 0),
     ("raw-check.png", "Check a link\nbefore you click", "See if a site is on FMHY, starred, or a fake", (4, 0), 0),
+    ("raw-browser.png", "A browser made\nfor the wiki", "Ad, pop-up and redirect blocking on every site", (6, 4), 0),
     ("raw-hub.png", "Never miss\nwhat changed", "Every new, starred and removed site", (2, 4), 0),
-    ("raw-look.png", "Make it\nyours", "Light, dark, Material You and ten accents", (5, 1), 0),
+    ("raw-saved.png", "Keep what\nyou love", "Saved sites in folders, with your own notes", (5, 3), 0),
+    ("raw-look.png", "Make it\nyours", "Light, dark, Material You or any colour you like", (5, 1), 0),
 ]
 
 
