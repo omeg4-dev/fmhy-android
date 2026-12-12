@@ -37,7 +37,7 @@ API_LATEST = "https://api.github.com/repos/omeg4-dev/fmhy-android/releases/lates
 
 SITE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SITE_DIR.parent
-ICONS_DIR = ROOT_DIR / ".work/site/icons"
+ICONS_DIR = SITE_DIR / "icons"  # Lucide (ISC), see static/LICENSES.txt
 TEMPLATES_DIR = SITE_DIR / "templates"
 CONTENT_DIR = SITE_DIR / "content"
 STATIC_DIR = SITE_DIR / "static"
