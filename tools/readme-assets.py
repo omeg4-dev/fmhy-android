@@ -50,6 +50,61 @@ def icon_tile(fill: str, icon: str) -> str:
             f'<g transform="translate(10 {y})">{icon}</g>')
 
 
+# The FMHY logo, rebuilt from tools/make_icons.py on its 108x108 viewport: black disc, white triangle,
+# cyan glow on the left edge (#00E5FF, peak alpha .75) and a #E040FB -> #7C4DFF glow on the upper edge (.8).
+P_TOP, P_BOT, P_RIGHT = (42.5, 34.0), (42.5, 74.0), (77.1, 54.0)
+CYAN, MAGENTA, PURPLE = "#00E5FF", "#E040FB", "#7C4DFF"
+GLOW_DEFS = f'''
+    <filter id="gc" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/>
+      <feComponentTransfer><feFuncA type="linear" slope="1.7"/></feComponentTransfer></filter>
+    <filter id="gm" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/>
+      <feComponentTransfer><feFuncA type="linear" slope="1.8"/></feComponentTransfer></filter>
+    <linearGradient id="edge2" gradientUnits="userSpaceOnUse" x1="{P_TOP[0]}" y1="{P_TOP[1]}" x2="{P_RIGHT[0]}" y2="{P_RIGHT[1]}">
+      <stop offset="0" stop-color="{MAGENTA}"/><stop offset="1" stop-color="{PURPLE}"/></linearGradient>
+    <linearGradient id="edge3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="{MAGENTA}"/><stop offset="1" stop-color="{PURPLE}"/></linearGradient>'''
+
+
+def _pts(points) -> str:
+    return " ".join(f"{x:.2f},{y:.2f}" for x, y in points)
+
+
+def logo_glyph() -> str:
+    import math
+    dx, dy = P_RIGHT[0] - P_TOP[0], P_RIGHT[1] - P_TOP[1]
+    n = math.hypot(dx, dy)
+    ux, uy, nx, ny = dx / n, dy / n, dy / n, -dx / n
+    a = (P_TOP[0] - ux, P_TOP[1] - uy)
+    b = (P_RIGHT[0] + ux, P_RIGHT[1] + uy)
+    strip = [(a[0] - nx * .5, a[1] - ny * .5), (a[0] + nx * 3, a[1] + ny * 3),
+             (b[0] + nx * 3, b[1] + ny * 3), (b[0] - nx * .5, b[1] - ny * .5)]
+    return (f'<rect x="{P_TOP[0] - 3}" y="{P_TOP[1] - 1}" width="3.5" height="{P_BOT[1] - P_TOP[1] + 2}" '
+            f'fill="{CYAN}" filter="url(#gc)"/>'
+            f'<polygon points="{_pts(strip)}" fill="url(#edge2)" filter="url(#gm)"/>'
+            f'<polygon points="{_pts([P_TOP, P_BOT, P_RIGHT])}" fill="#fff"/>')
+
+
+# Download arrow in the same style and footprint as the triangle (about 36 x 42 on the 108 viewport)
+ARROW = ('<path d="M49 33h10a1 1 0 0 1 1 1v16h9.5a1 1 0 0 1 .7 1.7L54.7 66.3a1 1 0 0 1-1.4 0L37.8 51.7'
+         'a1 1 0 0 1 .7-1.7H48V34a1 1 0 0 1 1-1zM37 70h34a2.5 2.5 0 0 1 0 5H37a2.5 2.5 0 0 1 0-5z"/>')
+
+
+def arrow_glyph() -> str:
+    # Same light as the logo: cyan from the left, magenta -> purple from the upper right
+    return (f'<g transform="translate(-3 0)" fill="{CYAN}" filter="url(#gc)" opacity=".9">{ARROW}</g>'
+            f'<g transform="translate(1.5 -2.6)" fill="url(#edge3)" filter="url(#gm)" opacity=".9">{ARROW}</g>'
+            f'<g fill="#fff">{ARROW}</g>')
+
+
+def disc_tile(glyph: str) -> str:
+    y = (H - TILE) / 2
+    k = TILE / 108
+    return (f'<circle cx="{10 + TILE / 2}" cy="{y + TILE / 2}" r="{TILE / 2}" fill="#000"/>'
+            # the hero logo draws the triangle ~12 % larger than the launcher viewport does
+            f'<g transform="translate(10 {y}) scale({k:.5f}) translate(54 53) scale(1.12) translate(-54 -54)">'
+            f'{glyph}</g>')
+
+
 # Icons drawn on a 40x40 tile
 ICON_DOWNLOAD = ('<path d="M20 10v14m0 0-6-6m6 6 6-6M12 29h16" fill="none" stroke="#fff" '
                  'stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>')
@@ -75,6 +130,7 @@ def button(name: str, over: str, label: str, tile: str, border=BORDER) -> None:
     <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="{border[0]}"/><stop offset=".5" stop-color="{border[1]}"/><stop offset="1" stop-color="{border[2]}"/>
     </linearGradient>
+{GLOW_DEFS}
     <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#2fb8d6"/><stop offset=".55" stop-color="#7a5af0"/><stop offset="1" stop-color="#e055c8"/>
     </linearGradient>
@@ -112,8 +168,8 @@ def screenshots() -> None:
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-button("download", "Get it on", "GitHub", icon_tile("url(#tile)", ICON_DOWNLOAD))
-button("fmhy", "Featured on", "FMHY", icon_tile("url(#tile)", ICON_PLAY))
+button("download", "Get it on", "GitHub", disc_tile(arrow_glyph()))
+button("fmhy", "Featured on", "FMHY", disc_tile(logo_glyph()))
 button("coffee", "Buy me a", "Coffee", icon_tile("#ffdd00", ICON_COFFEE))
 button("kofi", "Support me on", "Ko-fi", icon_tile("#ff5e5b", ICON_HEART))
 screenshots()
