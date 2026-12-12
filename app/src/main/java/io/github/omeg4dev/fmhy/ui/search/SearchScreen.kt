@@ -69,6 +69,7 @@ import io.github.omeg4dev.fmhy.data.search.SearchHit
 import io.github.omeg4dev.fmhy.ui.common.LocalGesturePrefs
 import io.github.omeg4dev.fmhy.ui.common.Motion
 import io.github.omeg4dev.fmhy.ui.common.RowAction
+import io.github.omeg4dev.fmhy.ui.common.headingPathSegments
 import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -138,7 +139,6 @@ import io.github.omeg4dev.fmhy.nav.Tab
 import io.github.omeg4dev.fmhy.ui.common.CrossfadeContent
 import io.github.omeg4dev.fmhy.ui.common.EmptyState
 import io.github.omeg4dev.fmhy.ui.common.EntryRow
-import io.github.omeg4dev.fmhy.ui.common.HEADING_PATH_SEPARATOR
 import io.github.omeg4dev.fmhy.ui.common.LocalSnackbarHost
 import io.github.omeg4dev.fmhy.ui.common.SkeletonRows
 import io.github.omeg4dev.fmhy.ui.common.SwipeToSave
@@ -617,9 +617,7 @@ fun SearchScreen(
                                                 .enterStaggerOrdered(entrance)
                                         ) {
                                             val segments = remember(hit.entry.headingPath) {
-                                                hit.entry.headingPath
-                                                    .split(HEADING_PATH_SEPARATOR)
-                                                    .filter { it.isNotBlank() }
+                                                headingPathSegments(hit.entry.headingPath)
                                             }
                                             val headingSegments = if (segments.size > 1) segments.drop(1) else emptyList()
                                             val breadcrumb = remember(headingSegments) {

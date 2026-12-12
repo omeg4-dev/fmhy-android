@@ -3,6 +3,7 @@ package io.github.omeg4dev.fmhy.browser
 import io.github.omeg4dev.fmhy.data.model.Entry
 import io.github.omeg4dev.fmhy.data.safety.SafetyStatus
 import io.github.omeg4dev.fmhy.data.safety.Verdict
+import io.github.omeg4dev.fmhy.ui.common.displayHeadingPath
 
 enum class SiteBarKind {
     STARRED,
@@ -122,7 +123,7 @@ fun statusIconSpec(kind: SiteBarKind): StatusIconSpec = when (kind) {
 
 /** A place in the lists for display: the entry's heading path ("Adblocking / Privacy › Adblocking"), else the section. */
 fun placePath(entry: Entry, sectionTitle: String? = null): String =
-    entry.headingPath.ifBlank { null }
+    displayHeadingPath(entry.headingPath).ifBlank { null }
         ?: sectionTitle?.ifBlank { null }
         ?: entry.sectionId.replace('-', ' ').replaceFirstChar { it.uppercase() }
 

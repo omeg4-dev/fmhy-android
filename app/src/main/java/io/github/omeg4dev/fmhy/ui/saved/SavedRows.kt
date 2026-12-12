@@ -63,6 +63,7 @@ import io.github.omeg4dev.fmhy.ui.common.LocalGesturePrefs
 import io.github.omeg4dev.fmhy.ui.common.RowAction
 import io.github.omeg4dev.fmhy.ui.common.SwipeAction
 import io.github.omeg4dev.fmhy.ui.common.SwipeActionRow
+import io.github.omeg4dev.fmhy.ui.common.displayHeadingPath
 import io.github.omeg4dev.fmhy.ui.common.linkIconFor
 import io.github.omeg4dev.fmhy.ui.common.linkIconTint
 import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
@@ -99,7 +100,7 @@ internal fun SavedCompactSiteRow(
     val line2Text = when {
         !noteFirstLine.isNullOrEmpty() -> noteFirstLine
         liveEntry.description.isNotBlank() -> liveEntry.description
-        else -> liveEntry.headingPath.ifBlank { item.bookmark.headingPath }
+        else -> displayHeadingPath(liveEntry.headingPath.ifBlank { item.bookmark.headingPath })
     }
     val iconLinks = remember(liveEntry.extraLinks) {
         liveEntry.extraLinks.filter { linkIconFor(it) != null }.take(5)
@@ -318,7 +319,7 @@ internal fun HistoryCompactLiveRow(
         val rawSec = segments.firstOrNull() ?: entry.sectionId
         sectionDisplayTitle(entry.sectionId, rawSec)
     }
-    val line2Text = entry.description.ifBlank { entry.headingPath }
+    val line2Text = entry.description.ifBlank { displayHeadingPath(entry.headingPath) }
     val iconLinks = remember(entry.extraLinks) {
         entry.extraLinks.filter { linkIconFor(it) != null }.take(5)
     }

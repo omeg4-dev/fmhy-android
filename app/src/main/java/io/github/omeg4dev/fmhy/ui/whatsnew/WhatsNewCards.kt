@@ -48,6 +48,7 @@ import io.github.omeg4dev.fmhy.data.link.CrossLinks
 import io.github.omeg4dev.fmhy.data.model.ChangeKind
 import io.github.omeg4dev.fmhy.data.model.Section
 import io.github.omeg4dev.fmhy.data.model.Tier
+import io.github.omeg4dev.fmhy.ui.common.displayHeadingPath
 import io.github.omeg4dev.fmhy.ui.common.sectionIcon
 
 data class WhatsNewSubsectionTarget(
@@ -334,7 +335,7 @@ internal fun ChangeCardRow(
                 val secTitle = sectionTitles[card.sectionId] ?: card.sectionId
                 val headingPath = card.entry?.headingPath
                 val pathDisplay = if (!headingPath.isNullOrBlank()) {
-                    if (headingPath.startsWith(secTitle)) headingPath else "$secTitle › $headingPath"
+                    displayHeadingPath(if (headingPath.startsWith(secTitle)) headingPath else "$secTitle › $headingPath")
                 } else {
                     secTitle
                 }

@@ -31,6 +31,7 @@ import io.github.omeg4dev.fmhy.data.model.Entry
 import io.github.omeg4dev.fmhy.data.user.Folder
 import io.github.omeg4dev.fmhy.ui.common.EntryRow
 import io.github.omeg4dev.fmhy.ui.common.FolderNameAndIconFields
+import io.github.omeg4dev.fmhy.ui.common.displayHeadingPath
 import io.github.omeg4dev.fmhy.ui.common.sectionDisplayTitle
 
 @Composable
@@ -200,7 +201,7 @@ internal fun ReplacementsBottomSheet(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Other sites in ${bookmark.headingPath.ifEmpty { sectionDisplayTitle(bookmark.sectionId, bookmark.sectionTitle) }}",
+                    text = "Other sites in ${displayHeadingPath(bookmark.headingPath).ifEmpty { sectionDisplayTitle(bookmark.sectionId, bookmark.sectionTitle) }}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -68,9 +68,7 @@ internal fun EntryDetailSheetHost(
     }
 
     val categoryTitle = remember(entry.headingPath) {
-        val segments = entry.headingPath
-            .split(HEADING_PATH_SEPARATOR)
-            .filter { it.isNotBlank() }
+        val segments = headingPathSegments(entry.headingPath)
             .map { CrossLinks.splitLinkTitle(it).first }
         segments.drop(1).firstOrNull() ?: segments.firstOrNull().orEmpty()
     }
@@ -109,9 +107,7 @@ internal fun EntryDetailSheetHost(
                     scope.launch {
                         val isCurrentlyFollowing = effectiveFollowState.isFollowing
                         val nextFollowing = !isCurrentlyFollowing
-                        val segments = entry.headingPath
-                            .split(HEADING_PATH_SEPARATOR)
-                            .filter { it.isNotBlank() }
+                        val segments = headingPathSegments(entry.headingPath)
                             .map { CrossLinks.splitLinkTitle(it).first }
                         val rawSec = segments.firstOrNull() ?: entry.sectionId
                         val sectionTitle = sectionDisplayTitle(entry.sectionId, rawSec)

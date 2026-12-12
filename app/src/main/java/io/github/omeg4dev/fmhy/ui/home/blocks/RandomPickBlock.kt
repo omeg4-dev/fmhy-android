@@ -32,12 +32,11 @@ import io.github.omeg4dev.fmhy.data.link.CrossLinks
 import io.github.omeg4dev.fmhy.data.model.Entry
 import io.github.omeg4dev.fmhy.data.model.Section
 import io.github.omeg4dev.fmhy.ui.common.displayTitle
+import io.github.omeg4dev.fmhy.ui.common.headingPathSegments
 import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
 
 fun formatEntryCategory(headingPath: String, sectionTitle: String?): String {
-    val segments = headingPath
-        .split(Regex("""\s*[›>]\s*"""))
-        .filter { it.isNotBlank() }
+    val segments = headingPathSegments(headingPath)
         .map { CrossLinks.splitLinkTitle(it).first }
     return segments.drop(1).lastOrNull() ?: sectionTitle.orEmpty()
 }
