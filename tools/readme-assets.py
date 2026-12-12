@@ -23,12 +23,10 @@ MEDIUM = TTFont("/usr/share/fonts/TTF/Roboto-Medium.ttf")
 # Button geometry (viewBox units; shown at height 52 in the README)
 H, R = 60, 14
 BTN_W = 268  # every button the same width
-PAD_X, PAD_TOP, PAD_BOTTOM = 8, 3, 13  # room for the shadow
+ACCENT = "#7f39d5"  # same purple as the README badges
 TILE = 40
 TEXT_X = 64
 
-# FMHY logo colours: cyan → violet → pink
-BORDER = ("#5ad8ec", "#8d6cf2", "#ec6ad8")
 
 
 def text_path(font: TTFont, text: str, size: float, x: float, y: float, spacing: float = 0.0) -> tuple[str, float]:
@@ -108,10 +106,6 @@ def disc_tile(glyph: str) -> str:
 
 
 # Icons drawn on a 40x40 tile
-ICON_DOWNLOAD = ('<path d="M20 10v14m0 0-6-6m6 6 6-6M12 29h16" fill="none" stroke="#fff" '
-                 'stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>')
-ICON_PLAY = ('<path d="M16 12.5 28.5 20 16 27.5Z" fill="#fff" stroke="#fff" stroke-width="2.2" '
-             'stroke-linejoin="round"/>')
 ICON_COFFEE = ('<path d="M11 15h15v8a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6z" fill="#1a1a1a"/>'
                '<path d="M26 17h2a3 3 0 0 1 0 6h-2" fill="none" stroke="#1a1a1a" stroke-width="2.4"/>'
                '<path d="M15 9.5c0 1.5 1.5 1.5 1.5 3M20 9.5c0 1.5 1.5 1.5 1.5 3" fill="none" stroke="#1a1a1a" '
@@ -120,39 +114,19 @@ ICON_HEART = ('<path d="M20 29s-9-5.4-9-11.5A4.6 4.6 0 0 1 20 15a4.6 4.6 0 0 1 9
               'fill="#fff"/>')
 
 
-def button(name: str, over: str, label: str, tile: str, border=BORDER) -> None:
-    """A raised call-to-action: lighter top, inner highlight, coloured shadow, arrow at the right end.
-    The canvas has room around the button for the shadow (PAD_X / PAD_TOP / PAD_BOTTOM)."""
+def button(name: str, over: str, label: str, tile: str) -> None:
+    """Flat button: dark fill, thin border in the badges' purple, icon, two lines of text, plain arrow."""
     over_d, _ = text_path(MEDIUM, over.upper(), 10, TEXT_X, 25.5, spacing=1.1)
     label_d, _ = text_path(BOLD, label, 19, TEXT_X, 45)
-    cw, ch = BTN_W + 2 * PAD_X, H + PAD_TOP + PAD_BOTTOM
-    ax, ay = BTN_W - 32, H / 2
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{cw}" height="{ch}" viewBox="0 0 {cw} {ch}" role="img" aria-label="{over} {label}">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2c2448"/><stop offset=".55" stop-color="#1d1733"/><stop offset="1" stop-color="#171229"/>
-    </linearGradient>
-    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="{border[0]}"/><stop offset=".5" stop-color="{border[1]}"/><stop offset="1" stop-color="{border[2]}"/>
-    </linearGradient>
-    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".65" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <filter id="lift" x="-10%" y="-20%" width="120%" height="160%">
-      <feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#7c4dff" flood-opacity=".45"/>
-    </filter>
-{GLOW_DEFS}
+    ax, ay = BTN_W - 26, H / 2
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{BTN_W}" height="{H}" viewBox="0 0 {BTN_W} {H}" role="img" aria-label="{over} {label}">
+  <defs>{GLOW_DEFS}
   </defs>
-  <g transform="translate({PAD_X} {PAD_TOP})">
-    <rect x="1" y="1" width="{BTN_W - 2}" height="{H - 2}" rx="{R}" fill="url(#bg)" filter="url(#lift)"/>
-    <rect x="2" y="2" width="{BTN_W - 4}" height="{H - 4}" rx="{R - 1}" fill="url(#shine)"/>
-    <rect x="1" y="1" width="{BTN_W - 2}" height="{H - 2}" rx="{R}" fill="none" stroke="url(#edge)" stroke-width="2"/>
-    {tile}
-    <path d="{over_d}" fill="#bdb5e2"/>
-    <path d="{label_d}" fill="#ffffff"/>
-    <circle cx="{ax}" cy="{ay}" r="14" fill="#ffffff" fill-opacity=".09" stroke="#ffffff" stroke-opacity=".22"/>
-    <path d="M{ax - 5.5} {ay}h11m-4.5-4.5 4.5 4.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
+  <rect x="1" y="1" width="{BTN_W - 2}" height="{H - 2}" rx="{R}" fill="#1b1730" stroke="{ACCENT}" stroke-width="2"/>
+  {tile}
+  <path d="{over_d}" fill="#b4acd6"/>
+  <path d="{label_d}" fill="#ffffff"/>
+  <path d="M{ax - 6} {ay}h12m-5-5 5 5-5 5" fill="none" stroke="#b4acd6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 '''
     (OUT / f"{name}.svg").write_text(svg)
