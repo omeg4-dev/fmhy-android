@@ -6,32 +6,24 @@
 
 **The whole FMHY wiki in your pocket: searchable, offline and safer to browse.**
 
-Android 8.0+ · Free and open source · No ads · No tracking
+Unofficial · Android 8.0+ · Open source · No ads · No tracking
+
+<a href="https://github.com/omeg4-dev/fmhy-android/releases/latest"><img src=".github/readme/download.svg" height="52" alt="Download the Android APK"></a>&nbsp;&nbsp;<a href="https://fmhy.net/misc#:~:text=FMHY%20Android,App"><img src=".github/readme/fmhy.svg" height="52" alt="Featured on FMHY"></a>
 
 [![Latest release](https://img.shields.io/github/v/release/omeg4-dev/fmhy-android?label=release&color=7f39d5)](https://github.com/omeg4-dev/fmhy-android/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/omeg4-dev/fmhy-android/total?color=7f39d5)](https://github.com/omeg4-dev/fmhy-android/releases)
 [![Stars](https://img.shields.io/github/stars/omeg4-dev/fmhy-android?style=flat&color=7f39d5)](https://github.com/omeg4-dev/fmhy-android)
 [![License](https://img.shields.io/github/license/omeg4-dev/fmhy-android?color=7f39d5)](LICENSE)
 
-<a href="https://fmhy.net/misc#:~:text=FMHY%20Android,App"><img src="https://jmcrafter26.github.io/badges/available/fmhy/compact.svg" height="46" alt="Featured on FMHY"></a>&nbsp;&nbsp;<a href="https://github.com/omeg4-dev/fmhy-android/releases/latest"><img src="tools/download-apk.svg" height="46" alt="Download the APK"></a>
-
 <br>
 
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="24%" alt="The whole wiki, in your pocket">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="24%" alt="Find anything in a second">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="24%" alt="The best sites, starred">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="24%" alt="Check a link before you click">
-<br>
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="24%" alt="A browser made for the wiki">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="24%" alt="Never miss what changed">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="24%" alt="Keep what you love">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="24%" alt="Make it yours">
+<img src=".github/readme/gallery.png" width="100%" alt="Screenshots: the whole wiki in your pocket; find anything in a second; the best sites, starred; check a link before you click; a browser made for the wiki; never miss what changed; keep what you love; make it yours">
 
 </div>
 
 ## ✨ Highlights
 
-- **Offline from the first launch.** The APK ships with the wiki inside, and later syncs only download what changed.
+- **Offline from the first launch.** The GitHub APK ships with the wiki inside, and later syncs only download what changed.
 - **Find anything in a second.** Search 22,000+ sites with typo tolerance (`stremo` finds Stremio), filters like `in:video anime` or `is:starred`, and optional Smart search that understands what you mean.
 - **Check before you click.** The Link Checker tells you whether a site is on FMHY, starred or a known fake, and the app warns you before unsafe sites and risky downloads.
 - **A browser made for the wiki.** Ad, pop-up and redirect blocking, tabs, and a badge that shows whether the page you are on is listed on FMHY.
@@ -117,10 +109,10 @@ Download the latest APK from [**Releases**](https://github.com/omeg4-dev/fmhy-an
 
 **Which file do I download?** Each release has two APKs. Take the one ending in **`-android.apk`**.
 
-| File | For | Wiki included | In-app updates |
+| File ends in | For | Wiki included | In-app updates |
 |---|---|---|---|
-| `fmhy-x.y.z-android.apk` | Everyone | Yes, works offline right away | Yes |
-| `fmhy-x.y.z-fdroid.apk` | F-Droid (listing pending) | No, downloaded at first launch | No, F-Droid handles them |
+| `-android.apk` | Everyone | Yes, works offline right away | Yes |
+| `-fdroid.apk` | F-Droid (listing pending) | No, downloaded at first launch | No, F-Droid handles them |
 
 Both are built from the same source and signed with the same key. If **Settings → App updates** says "Updates come from the app store on this build.", you have the F-Droid build: install the `-android.apk` over it once and nothing is lost.
 
@@ -143,7 +135,7 @@ No account, no analytics and no backend of its own. Everything the app connects 
 ./gradlew :core:data:test :app:testGithubDebugUnitTest
 ```
 
-Release builds are unsigned unless a release keystore is configured. A fresh clone has no bundled wiki, so the app downloads it at first launch.
+Needs JDK 17 or newer and the Android SDK. Release builds are unsigned unless a release keystore is configured. A fresh clone has no bundled wiki, so the app downloads it at first launch.
 
 | Folder | What it holds |
 |---|---|
@@ -157,13 +149,14 @@ Release builds are unsigned unless a release keystore is configured. A fresh clo
 ## 🙏 Credits
 
 - The [FMHY](https://fmhy.net) team and contributors, who curate every site in the wiki.
-- [FMHY SafeGuard](https://github.com/fmhy/FMHY-SafeGuard) for the link-check lists, [uBlock Origin](https://github.com/gorhill/uBlock) and [EasyList](https://easylist.to) for filter lists and scriptlets.
+- [FMHY SafeGuard](https://github.com/fmhy/FMHY-SafeGuard) for the link-check lists.
+- [uBlock Origin](https://github.com/gorhill/uBlock) for filter lists and scriptlets, and [EasyList](https://easylist.to) for filter lists.
 - [fmhy-tracker](https://fmhy-tracker.pages.dev/) for the change history.
 - [potion-base-8M](https://huggingface.co/minishlab/potion-base-8M) by MinishLab for Smart search, and Zenith for the Smart search ranking.
 
 Full list with licences: [THIRD_PARTY.md](THIRD_PARTY.md).
 
-## ⚠️ Disclaimer
+## ⚖️ License and disclaimer
 
 This is an unofficial fan project, not made by the FMHY team. Which sites get listed is up to them: suggest sites at [fmhy.net](https://fmhy.net/other/contributing) and report app bugs in the [issue tracker](https://github.com/omeg4-dev/fmhy-android/issues). Licensed under GPL-3.0-or-later.
 
@@ -174,5 +167,5 @@ Built with the help of AI coding assistants. I design the features and review ev
 FMHY for Android is free, has no ads and never will. If it saved you some time and you want to say thanks, you can support development here. It is entirely optional.
 
 <p align="center">
-  <a href="https://buymeacoffee.com/omeg4"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" height="46" alt="Buy me a coffee"></a>&nbsp;&nbsp;<a href="https://ko-fi.com/omeg4"><img src="https://img.shields.io/badge/Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" height="46" alt="Support me on Ko-fi"></a>
+  <a href="https://buymeacoffee.com/omeg4"><img src=".github/readme/coffee.svg" height="52" alt="Buy me a coffee"></a>&nbsp;&nbsp;<a href="https://ko-fi.com/omeg4"><img src=".github/readme/kofi.svg" height="52" alt="Support me on Ko-fi"></a>
 </p>
