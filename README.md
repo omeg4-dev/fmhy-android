@@ -8,12 +8,12 @@
 
 Unofficial · Android 8.0+ · Open source · No ads · No tracking
 
-<a href="https://github.com/omeg4-dev/fmhy-android/releases/latest"><img src=".github/readme/download.svg" height="66" alt="Download the latest APK"></a>&nbsp;&nbsp;<a href="https://fmhy.net/misc#:~:text=FMHY%20Android,App"><img src=".github/readme/fmhy.svg" height="66" alt="Featured on FMHY: view the listing"></a>
-
 [![Latest release](https://img.shields.io/github/v/release/omeg4-dev/fmhy-android?label=release&color=7f39d5)](https://github.com/omeg4-dev/fmhy-android/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/omeg4-dev/fmhy-android/total?color=7f39d5)](https://github.com/omeg4-dev/fmhy-android/releases)
 [![Stars](https://img.shields.io/github/stars/omeg4-dev/fmhy-android?style=flat&color=7f39d5)](https://github.com/omeg4-dev/fmhy-android)
 [![License](https://img.shields.io/github/license/omeg4-dev/fmhy-android?color=7f39d5)](LICENSE)
+
+<a href="https://github.com/omeg4-dev/fmhy-android/releases/latest"><img src=".github/readme/download.svg" height="66" alt="Download the latest APK"></a>&nbsp;&nbsp;<a href="https://fmhy.net/misc#:~:text=FMHY%20Android,App"><img src=".github/readme/fmhy.svg" height="66" alt="Featured on FMHY: view the listing"></a>
 
 <br>
 
