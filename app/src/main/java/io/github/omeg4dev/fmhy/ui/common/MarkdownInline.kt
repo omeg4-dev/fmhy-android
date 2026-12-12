@@ -439,6 +439,38 @@ class MarkdownInlineParser(
     }
 }
 
+/** How inline code (`code`) looks: monospace on a light [tint] background. */
+fun inlineCodeStyle(tint: Color): SpanStyle =
+    SpanStyle(fontFamily = FontFamily.Monospace, background = tint.copy(alpha = 0.12f))
+
+/**
+ * Renders backtick code spans in plain text such as site descriptions ("PW: `steamrip.com`") the way
+ * [MarkdownInlineParser] renders [InlineNode.Code], without reading any other markup. Works on an
+ * [AnnotatedString] so spans already present (search highlights) survive. An unmatched backtick stays.
+ */
+fun AnnotatedString.withInlineCode(tint: Color): AnnotatedString {
+    val open = text.indexOf('`')
+    if (open == -1 || text.indexOf('`', open + 1) == -1) return this
+    val src = this
+    return buildAnnotatedString {
+        var cursor = 0
+        var start = open
+        while (start != -1) {
+            val close = src.text.indexOf('`', start + 1)
+            if (close == -1) break
+            append(src.subSequence(cursor, start))
+            withStyle(inlineCodeStyle(tint)) {
+                append("\u2009")
+                append(src.subSequence(start + 1, close))
+                append("\u2009")
+            }
+            cursor = close + 1
+            start = src.text.indexOf('`', cursor)
+        }
+        append(src.subSequence(cursor, src.length))
+    }
+}
+
 fun renderInlineToAnnotatedString(
     nodes: List<InlineNode>,
     linkColor: Color,
@@ -478,12 +510,7 @@ private fun AnnotatedString.Builder.renderNodes(
                 }
             }
             is InlineNode.Code -> {
-                withStyle(
-                    SpanStyle(
-                        fontFamily = FontFamily.Monospace,
-                        background = linkColor.copy(alpha = 0.12f),
-                    )
-                ) {
+                withStyle(inlineCodeStyle(linkColor)) {
                     append("\u2009${node.code}\u2009")
                 }
             }

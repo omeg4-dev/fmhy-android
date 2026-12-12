@@ -164,7 +164,7 @@ fun EntryRow(
             parseHighlight(descHl, hlColor, hlBackground)
         } else {
             AnnotatedString(entry.description)
-        }
+        }.withInlineCode(primaryColor)
 
         val platformSpans = findPlatformSpans(baseDesc.text)
         val annotated = buildAnnotatedString {

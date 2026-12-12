@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -300,7 +301,7 @@ internal fun EntryDetailHeader(
         if (entry.description.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Text(
-                text = entry.description,
+                text = AnnotatedString(entry.description).withInlineCode(MaterialTheme.colorScheme.primary),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

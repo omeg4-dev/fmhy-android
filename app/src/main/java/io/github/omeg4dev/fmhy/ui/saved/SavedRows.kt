@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +71,7 @@ import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
 import io.github.omeg4dev.fmhy.ui.common.rememberSaveActions
 import io.github.omeg4dev.fmhy.ui.common.rowGestures
 import io.github.omeg4dev.fmhy.ui.common.sectionDisplayTitle
+import io.github.omeg4dev.fmhy.ui.common.withInlineCode
 
 @Composable
 internal fun SavedCompactSiteRow(
@@ -514,8 +516,12 @@ private fun CompactRowSecondLine(
         modifier = Modifier.fillMaxWidth(),
     ) {
         if (text.isNotBlank()) {
+            val codeTint = MaterialTheme.colorScheme.primary
+            val shown = remember(text, isItalic, codeTint) {
+                if (isItalic) AnnotatedString(text) else AnnotatedString(text).withInlineCode(codeTint)
+            }
             Text(
-                text = text,
+                text = shown,
                 style = MaterialTheme.typography.bodySmall,
                 fontStyle = if (isItalic) FontStyle.Italic else FontStyle.Normal,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

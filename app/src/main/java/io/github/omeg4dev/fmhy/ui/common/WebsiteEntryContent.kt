@@ -313,6 +313,7 @@ internal fun WebsiteEntryContent(
                     }
                     is WebSegment.Description -> {
                         val baseDesc = parseHighlight(seg.text, highlightColor = onPrimaryContainer, background = primaryContainer)
+                            .withInlineCode(primaryColor)
                         val platformSpans = findPlatformSpans(baseDesc.text)
                         var cursor = 0
                         for ((range, platform, word) in platformSpans) {

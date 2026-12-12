@@ -1,13 +1,16 @@
 package io.github.omeg4dev.fmhy.ui.common
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -308,5 +311,44 @@ class MarkdownInlineTest {
         assertNotNull(link.linkInteractionListener)
         link.linkInteractionListener?.onClick(link)
         assertEquals("https://fmhy.net", clickedUrl)
+    }
+
+    @Test
+    fun descriptionInlineCodeDropsBackticksAndUsesMonospace() {
+        val result = AnnotatedString("Download / Pre-Installed / PW: `steamrip.com`").withInlineCode(testColor)
+        assertFalse(result.text.contains('`'))
+        assertEquals("Download / Pre-Installed / PW: \u2009steamrip.com\u2009", result.text)
+        val code = result.spanStyles.single { it.item.fontFamily == FontFamily.Monospace }
+        assertEquals("\u2009steamrip.com\u2009", result.text.substring(code.start, code.end))
+    }
+
+    @Test
+    fun descriptionInlineCodeKeepsSearchHighlight() {
+        val highlighted = parseHighlight("PW: `\u0002steamrip\u0003.com`", Color.Red)
+        val result = highlighted.withInlineCode(testColor)
+        assertEquals("PW: \u2009steamrip.com\u2009", result.text)
+        val hl = result.spanStyles.single { it.item.color == Color.Red }
+        assertEquals("steamrip", result.text.substring(hl.start, hl.end))
+        assertTrue(result.spanStyles.any { it.item.fontFamily == FontFamily.Monospace })
+    }
+
+    @Test
+    fun descriptionInlineCodeHandlesSeveralSpans() {
+        val result = AnnotatedString("`a` and `b`").withInlineCode(testColor)
+        assertEquals("\u2009a\u2009 and \u2009b\u2009", result.text)
+        assertEquals(2, result.spanStyles.count { it.item.fontFamily == FontFamily.Monospace })
+    }
+
+    @Test
+    fun descriptionUnmatchedBacktickStaysLiteral() {
+        val result = AnnotatedString("Use `rm with care").withInlineCode(testColor)
+        assertEquals("Use `rm with care", result.text)
+        assertTrue(result.spanStyles.isEmpty())
+    }
+
+    @Test
+    fun descriptionWithoutBacktickIsUnchanged() {
+        val input = AnnotatedString("Download / Torrent")
+        assertSame(input, input.withInlineCode(testColor))
     }
 }
