@@ -21,7 +21,9 @@ BOLD = TTFont("/usr/share/fonts/TTF/Roboto-Bold.ttf")
 MEDIUM = TTFont("/usr/share/fonts/TTF/Roboto-Medium.ttf")
 
 # Button geometry (viewBox units; shown at height 52 in the README)
-W, H, R = 236, 60, 14
+H, R = 60, 14
+BTN_W = 268  # every button the same width
+PAD_X, PAD_TOP, PAD_BOTTOM = 8, 3, 13  # room for the shadow
 TILE = 40
 TEXT_X = 64
 
@@ -119,26 +121,38 @@ ICON_HEART = ('<path d="M20 29s-9-5.4-9-11.5A4.6 4.6 0 0 1 20 15a4.6 4.6 0 0 1 9
 
 
 def button(name: str, over: str, label: str, tile: str, border=BORDER) -> None:
+    """A raised call-to-action: lighter top, inner highlight, coloured shadow, arrow at the right end.
+    The canvas has room around the button for the shadow (PAD_X / PAD_TOP / PAD_BOTTOM)."""
     over_d, _ = text_path(MEDIUM, over.upper(), 10, TEXT_X, 25.5, spacing=1.1)
-    label_d, label_w = text_path(BOLD, label, 19, TEXT_X, 45)
-    width = max(W, int(TEXT_X + label_w + 22))
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{H}" viewBox="0 0 {width} {H}" role="img" aria-label="{over} {label}">
+    label_d, _ = text_path(BOLD, label, 19, TEXT_X, 45)
+    cw, ch = BTN_W + 2 * PAD_X, H + PAD_TOP + PAD_BOTTOM
+    ax, ay = BTN_W - 32, H / 2
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{cw}" height="{ch}" viewBox="0 0 {cw} {ch}" role="img" aria-label="{over} {label}">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#18152a"/><stop offset="1" stop-color="#221735"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c2448"/><stop offset=".55" stop-color="#1d1733"/><stop offset="1" stop-color="#171229"/>
     </linearGradient>
     <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="{border[0]}"/><stop offset=".5" stop-color="{border[1]}"/><stop offset="1" stop-color="{border[2]}"/>
     </linearGradient>
-{GLOW_DEFS}
-    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2fb8d6"/><stop offset=".55" stop-color="#7a5af0"/><stop offset="1" stop-color="#e055c8"/>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".65" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
+    <filter id="lift" x="-10%" y="-20%" width="120%" height="160%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#7c4dff" flood-opacity=".45"/>
+    </filter>
+{GLOW_DEFS}
   </defs>
-  <rect x="1" y="1" width="{width - 2}" height="{H - 2}" rx="{R}" fill="url(#bg)" stroke="url(#edge)" stroke-width="2"/>
-  {tile}
-  <path d="{over_d}" fill="#b8b0dc"/>
-  <path d="{label_d}" fill="#ffffff"/>
+  <g transform="translate({PAD_X} {PAD_TOP})">
+    <rect x="1" y="1" width="{BTN_W - 2}" height="{H - 2}" rx="{R}" fill="url(#bg)" filter="url(#lift)"/>
+    <rect x="2" y="2" width="{BTN_W - 4}" height="{H - 4}" rx="{R - 1}" fill="url(#shine)"/>
+    <rect x="1" y="1" width="{BTN_W - 2}" height="{H - 2}" rx="{R}" fill="none" stroke="url(#edge)" stroke-width="2"/>
+    {tile}
+    <path d="{over_d}" fill="#bdb5e2"/>
+    <path d="{label_d}" fill="#ffffff"/>
+    <circle cx="{ax}" cy="{ay}" r="14" fill="#ffffff" fill-opacity=".09" stroke="#ffffff" stroke-opacity=".22"/>
+    <path d="M{ax - 5.5} {ay}h11m-4.5-4.5 4.5 4.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>
 '''
     (OUT / f"{name}.svg").write_text(svg)
@@ -168,10 +182,10 @@ def screenshots() -> None:
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-button("download", "Get it on", "GitHub", disc_tile(arrow_glyph()))
-button("fmhy", "Featured on", "FMHY", disc_tile(logo_glyph()))
-button("coffee", "Buy me a", "Coffee", icon_tile("#ffdd00", ICON_COFFEE))
-button("kofi", "Support me on", "Ko-fi", icon_tile("#ff5e5b", ICON_HEART))
+button("download", "Latest release", "Download APK", disc_tile(arrow_glyph()))
+button("fmhy", "Featured on FMHY", "View listing", disc_tile(logo_glyph()))
+button("coffee", "Support on", "Buy Me a Coffee", icon_tile("#ffdd00", ICON_COFFEE))
+button("kofi", "Support on", "Ko-fi", icon_tile("#ff5e5b", ICON_HEART))
 screenshots()
 for p in sorted(OUT.iterdir()):
     print(f"{p.relative_to(ROOT)}  {p.stat().st_size // 1024} KB")

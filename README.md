@@ -8,7 +8,7 @@
 
 Unofficial · Android 8.0+ · Open source · No ads · No tracking
 
-<a href="https://github.com/omeg4-dev/fmhy-android/releases/latest"><img src=".github/readme/download.svg" height="52" alt="Download the Android APK"></a>&nbsp;&nbsp;<a href="https://fmhy.net/misc#:~:text=FMHY%20Android,App"><img src=".github/readme/fmhy.svg" height="52" alt="Featured on FMHY"></a>
+<a href="https://github.com/omeg4-dev/fmhy-android/releases/latest"><img src=".github/readme/download.svg" height="66" alt="Download the latest APK"></a>&nbsp;&nbsp;<a href="https://fmhy.net/misc#:~:text=FMHY%20Android,App"><img src=".github/readme/fmhy.svg" height="66" alt="Featured on FMHY: view the listing"></a>
 
 [![Latest release](https://img.shields.io/github/v/release/omeg4-dev/fmhy-android?label=release&color=7f39d5)](https://github.com/omeg4-dev/fmhy-android/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/omeg4-dev/fmhy-android/total?color=7f39d5)](https://github.com/omeg4-dev/fmhy-android/releases)
@@ -169,5 +169,5 @@ Built with the help of AI coding assistants. I design the features and review ev
 FMHY for Android is free, has no ads and never will. If it saved you some time and you want to say thanks, you can support development here. It is entirely optional.
 
 <p align="center">
-  <a href="https://buymeacoffee.com/omeg4"><img src=".github/readme/coffee.svg" height="52" alt="Buy me a coffee"></a>&nbsp;&nbsp;<a href="https://ko-fi.com/omeg4"><img src=".github/readme/kofi.svg" height="52" alt="Support me on Ko-fi"></a>
+  <a href="https://buymeacoffee.com/omeg4"><img src=".github/readme/coffee.svg" height="66" alt="Support on Buy Me a Coffee"></a>&nbsp;&nbsp;<a href="https://ko-fi.com/omeg4"><img src=".github/readme/kofi.svg" height="66" alt="Support me on Ko-fi"></a>
 </p>
