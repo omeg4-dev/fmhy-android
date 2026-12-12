@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: history-feed
+  group: gh-pages
   cancel-in-progress: false
 
 jobs:

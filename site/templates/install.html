@@ -1,0 +1,70 @@
+<article class="page-article">
+  <div class="wrap narrow">
+    <header class="page-head">
+      <h1>Install FMHY for Android</h1>
+      <p class="lead">Android 8.0 or newer. No account, no Play Store needed.</p>
+    </header>
+
+    <section class="doc-section" id="files">
+      <h2>Download</h2>
+      <div class="apk-list">
+        <div class="apk-card">
+          <div class="apk-top">
+            <div class="apk-info">
+              <div class="apk-name-row">
+                <code class="apk-name">${android_name}</code>
+              </div>
+              <p class="apk-purpose">Everyone: wiki included, updates itself</p>
+              <p class="apk-meta">v${version} · ${date} · ${android_size_mb} MB</p>
+            </div>
+            <a class="btn btn-primary" href="${android_url}">
+              ${ico_download}
+              <span>Download</span>
+              <span class="btn-meta">${android_size_mb} MB</span>
+            </a>
+          </div>
+          <div class="hash-row">
+            <span class="hash-label">SHA-256</span>
+            <code class="hash-val">${android_digest}</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="doc-section" id="steps">
+      <h2>Install it</h2>
+      <ol class="step-list">
+        <li><span>Download the <code>-android.apk</code> on your phone.</span></li>
+        <li><span>Open it. Android asks whether your browser may install apps: tap Settings, switch on Allow from this source, then go back.</span></li>
+        <li><span>Tap Install.</span></li>
+        <li><span>Open FMHY. The wiki is already inside, no download needed.</span></li>
+      </ol>
+    </section>
+
+    <section class="doc-section prose" id="which">
+      <h2>Which file?</h2>
+      ${which_html}
+    </section>
+
+    <section class="doc-section prose" id="updates">
+      <h2>Updates</h2>
+      <p>The GitHub build checks for a new version every 6 hours, up to once a week, and updates in place. Switch it off under Settings › App updates.</p>
+    </section>
+
+    <section class="doc-section prose" id="old">
+      <h2>Coming from an old version</h2>
+      <p>Updating from a version older than 0.4.0? Uninstall it first, the signing key changed.</p>
+    </section>
+
+    <section class="doc-section" id="tor">
+      <h2>Use it over Tor</h2>
+      <a class="link-card" href="${base}install/orbot/">
+        <div>
+          <h3>Use FMHY for Android over Tor with Orbot</h3>
+          <p>Set up Orbot in about 5 minutes</p>
+        </div>
+        ${ico_arrow_right}
+      </a>
+    </section>
+  </div>
+</article>

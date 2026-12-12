@@ -1,0 +1,81 @@
+name: site
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "site/**"
+      - "guides/**"
+      - "README.md"
+      - ".github/workflows/site.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Third-party actions are pinned to commit SHAs (verified against the release tags); bump on purpose.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run site/build.py
+
+      - name: Check
+        run: uv run site/check.py site/_out
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin gh-pages:gh-pages 2>/dev/null || git branch gh-pages $(git commit-tree -m init $(git hash-object -w -t tree /dev/null))
+          git worktree add pages gh-pages
+          site/publish.sh site/_out pages
+          cd pages
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          SHORT_SHA=$(git -C .. rev-parse --short HEAD)
+          # identity in the worktree config: the rebase in the retry loop needs it too
+          git config user.name "site-deploy"
+          git config user.email "site-deploy@users.noreply.github.com"
+          git commit -m "site $SHORT_SHA"
+          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          for attempt in 1 2 3; do
+            if git push "$REMOTE" gh-pages; then
+              exit 0
+            fi
+            echo "Push attempt $attempt failed, rebasing..."
+            git pull --rebase "$REMOTE" gh-pages
+          done
+          exit 1
+
+      - name: Verify live
+        run: |
+          VER=$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' site/_out/index.html | head -n1)
+          echo "Expecting $VER on live site"
+          for i in $(seq 1 20); do
+            if curl -fsS -m 15 https://omeg4-dev.github.io/fmhy-android/ | grep -qF "$VER"; then
+              curl -fsS -m 15 -o /dev/null https://omeg4-dev.github.io/fmhy-android/history/changes-meta.json
+              echo "Verified live: $VER and history/changes-meta.json"
+              exit 0
+            fi
+            echo "Waiting for Pages propagation ($i/20)..."
+            sleep 30
+          done
+          echo "error: live site did not serve $VER within 10 minutes" >&2
+          exit 1

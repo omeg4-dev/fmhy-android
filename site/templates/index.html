@@ -1,0 +1,164 @@
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <a class="pill" href="#new">
+        <b class="pill-badge">v${version}</b>
+        <span>See what's new</span>
+        ${ico_arrow_right}
+      </a>
+      <h1>The whole FMHY wiki in your pocket.</h1>
+      <p class="lead">Searchable, offline and safer to browse. All 22,000+ sites from FMHY, on your phone.</p>
+      <div class="ctas">
+        <a class="btn btn-primary download-apk" href="${android_url}">
+          ${ico_download}
+          <span>Download for Android</span>
+          <span class="btn-meta">${android_size_mb} MB</span>
+        </a>
+        <a class="btn btn-ghost" href="${repo_url}">View on GitHub</a>
+      </div>
+      <p class="release-meta">v${version} · ${date} · <a href="${base}install/">Install help</a></p>
+      <ul class="fact-row" aria-label="App highlights">
+        <li>${ico_check}<span>Android 8.0+</span></li>
+        <li>${ico_check}<span>Open source</span></li>
+        <li>${ico_check}<span>No ads</span></li>
+        <li>${ico_check}<span>No tracking</span></li>
+      </ul>
+    </div>
+    <div class="stage hero-stage">
+      <div class="glow glow-teal" aria-hidden="true"></div>
+      <div class="glow glow-magenta" aria-hidden="true"></div>
+      <div class="phone phone-back">${hero_back_img}</div>
+      <div class="phone phone-front">${hero_front_img}</div>
+    </div>
+  </div>
+</section>
+
+<section class="strip" id="new">
+  <div class="wrap strip-inner">
+    <strong class="kicker strip-kicker">New in ${label}</strong>
+    <ul class="strip-list">
+      ${new_bullets}
+    </ul>
+    <a class="strip-link" href="${html_url}">Release notes ${ico_arrow_up_right}</a>
+  </div>
+</section>
+
+<section class="section" id="features">
+  <div class="wrap features-stack">
+    <div class="feature-row reveal">
+      <div class="stage feature-stage">
+        <div class="glow glow-teal feature-glow" aria-hidden="true"></div><div class="glow glow-magenta feature-glow-b" aria-hidden="true"></div>
+        <div class="phone phone-single">${shot_section}</div>
+      </div>
+      <div class="feature-copy">
+        <p class="kicker">01 · Offline</p>
+        <h2>Offline from the first launch.</h2>
+        <p>The app ships with the whole wiki inside. Every section in fmhy.net's order, with the same stars, icons and NEW badges. Later syncs download only what changed.</p>
+      </div>
+    </div>
+
+    <div class="feature-row feature-row--flip reveal">
+      <div class="stage feature-stage">
+        <div class="glow glow-teal feature-glow" aria-hidden="true"></div><div class="glow glow-magenta feature-glow-b" aria-hidden="true"></div>
+        <div class="phone phone-single">${shot_search}</div>
+      </div>
+      <div class="feature-copy">
+        <p class="kicker">02 · Search</p>
+        <h2>Find anything in a second.</h2>
+        <p>Typo-tolerant search over every site: <code>stremo</code> finds Stremio. Filters like <code>in:video anime</code> or <code>is:starred</code>, starred sites first, and optional Smart search that understands what you mean.</p>
+      </div>
+    </div>
+
+    <div class="feature-row reveal">
+      <div class="stage feature-stage">
+        <div class="glow glow-teal feature-glow" aria-hidden="true"></div><div class="glow glow-magenta feature-glow-b" aria-hidden="true"></div>
+        <div class="phone phone-single">${shot_check}</div>
+      </div>
+      <div class="feature-copy">
+        <p class="kicker">03 · Link Checker</p>
+        <h2>Check a link before you click.</h2>
+        <p>Share, paste or select any link to see whether it is on FMHY, starred or a known fake, with every redirect and an optional VirusTotal check. The app also warns you before unsafe sites and risky downloads.</p>
+      </div>
+    </div>
+
+    <div class="feature-row feature-row--flip reveal">
+      <div class="stage feature-stage">
+        <div class="glow glow-teal feature-glow" aria-hidden="true"></div><div class="glow glow-magenta feature-glow-b" aria-hidden="true"></div>
+        <div class="phone phone-single">${shot_browser}</div>
+      </div>
+      <div class="feature-copy">
+        <p class="kicker">04 · Browser</p>
+        <h2>A browser made for the wiki.</h2>
+        <p>uBlock Origin filter lists, pop-up and redirect blocking, tabs and private tabs. A badge in the address bar shows whether the page you are on is listed on FMHY, and a dead site is one tap away from a mirror.</p>
+      </div>
+    </div>
+
+    <div class="feature-row reveal">
+      <div class="stage feature-stage">
+        <div class="glow glow-teal feature-glow" aria-hidden="true"></div><div class="glow glow-magenta feature-glow-b" aria-hidden="true"></div>
+        <div class="phone phone-single">${shot_hub}</div>
+      </div>
+      <div class="feature-copy">
+        <p class="kicker">05 · What's new</p>
+        <h2>Never miss what changed.</h2>
+        <p>See every site that was added, removed, starred or moved since your last visit. Follow sections to get one notification when they change. Your saved sites are watched too.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="why">
+  <div class="wrap why-grid">
+    <div class="why-intro reveal">
+      <p class="kicker">Why an app</p>
+      <h2>Why not just fmhy.net in a browser?</h2>
+      <p class="lead">The wiki works fine in a browser. The app is for the things a browser can't do, because it doesn't know FMHY.</p>
+    </div>
+    <ul class="why-list reveal">
+      ${why_rows}
+    </ul>
+  </div>
+</section>
+
+<section class="section" id="all">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="kicker">Everything else</p>
+      <h2>And the rest of it.</h2>
+    </div>
+    <div class="features-columns">
+      ${features_groups}
+    </div>
+  </div>
+</section>
+
+<section class="section section-band" id="install">
+  <div class="wrap">
+    <div class="band reveal">
+      <div class="band-copy">
+        <h2>Which file do I download?</h2>
+        <p>Take the one ending in <code>-android.apk</code>. It has the wiki inside, works offline right away and updates itself.</p>
+      </div>
+      <div class="band-actions">
+        <a class="btn btn-primary" href="${android_url}">
+          ${ico_download}
+          <span>Download for Android</span>
+          <span class="btn-meta">${android_size_mb} MB</span>
+        </a>
+        <a class="btn btn-ghost" href="${base}install/">Install help</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="support">
+  <div class="wrap support-wrap reveal">
+    <p class="kicker">Support</p>
+    <h2>Free, no ads, and it stays that way.</h2>
+    <p class="support-copy">If the app saved you some time and you want to say thanks, you can support development. It is entirely optional.</p>
+    <div class="support-ctas">
+      <a class="btn btn-ghost" href="https://buymeacoffee.com/omeg4">${ico_coffee}<span>Buy Me a Coffee</span></a>
+      <a class="btn btn-ghost" href="https://ko-fi.com/omeg4">${ico_heart}<span>Ko-fi</span></a>
+    </div>
+  </div>
+</section>

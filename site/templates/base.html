@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<meta name="description" content="${description}">
+<link rel="canonical" href="${canonical}">
+<meta name="theme-color" content="#0b0b10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fafafc" media="(prefers-color-scheme: light)">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${canonical}">
+<meta property="og:image" content="${og_image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="${base}favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="${base}favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="${base}apple-touch-icon.png">
+<link rel="preload" href="${base}static/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${base}static/site.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="${base}static/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="${base}">
+      <img src="${base}img/logo.webp" width="28" height="28" alt="">
+      <span>FMHY for Android</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="${base}#features"${nav_features_current}>Features</a>
+      <a class="nav-install" href="${base}install/"${nav_install_current}>Install</a>
+      <a href="${base}privacy/"${nav_privacy_current}>Privacy</a>
+    </nav>
+    <div class="hdr-actions">
+      <a class="hdr-cta" href="${repo_url}" aria-label="FMHY for Android on GitHub">
+        ${github_mark}
+        <span>Star on GitHub</span>
+      </a>
+      <a class="hdr-dl" href="${android_url}">${ico_download_sm}<span>Download</span></a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+${main_content}
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="${base}">
+          <img src="${base}img/logo.webp" width="28" height="28" alt="">
+          <span>FMHY for Android</span>
+        </a>
+        <p class="footer-disclaimer">A fan project, not made by the FMHY team. Which sites get listed is up to them.</p>
+        <p class="footer-ver">v${version} · GPL-3.0-or-later</p>
+      </div>
+      <div class="footer-col">
+        <h3>App</h3>
+        <ul>
+          <li><a href="${android_url}">Download APK</a></li>
+          <li><a href="${base}install/">Install help</a></li>
+          <li><a href="${base}install/orbot/">Use with Tor (Orbot)</a></li>
+          <li><a href="${base}privacy/">Privacy</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <ul>
+          <li><a href="${repo_url}">Source code ${arrow_up_right}</a></li>
+          <li><a href="${repo_url}/releases">Releases ${arrow_up_right}</a></li>
+          <li><a href="${repo_url}/issues">Report a bug ${arrow_up_right}</a></li>
+          <li><a href="${base}static/LICENSES.txt">Licences</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>FMHY</h3>
+        <ul>
+          <li><a href="https://fmhy.net">fmhy.net ${arrow_up_right}</a></li>
+          <li><a href="https://fmhy.net/other/contributing">Suggest a site ${arrow_up_right}</a></li>
+          <li><a href="https://fmhy.net/misc#:~:text=FMHY%20Android,App">Listed on FMHY ${arrow_up_right}</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>Wiki content by the FMHY team and contributors.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

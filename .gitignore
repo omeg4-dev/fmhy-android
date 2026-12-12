@@ -37,3 +37,7 @@ NIGHT-REPORT.md
 keystore.properties
 .env
 /docs/old/
+
+# generated website output & local preview symlink
+site/_out/
+site/_preview/

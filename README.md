@@ -6,7 +6,7 @@
 
 **The whole FMHY wiki in your pocket: searchable, offline and safer to browse.**
 
-Unofficial · Android 8.0+ · Open source · No ads · No tracking
+**[Website](https://omeg4-dev.github.io/fmhy-android/)** · Unofficial · Android 8.0+ · Open source · No ads · No tracking
 
 [![Latest release](https://img.shields.io/github/v/release/omeg4-dev/fmhy-android?label=release&color=7f39d5)](https://github.com/omeg4-dev/fmhy-android/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/omeg4-dev/fmhy-android/total?color=7f39d5)](https://github.com/omeg4-dev/fmhy-android/releases)
@@ -122,12 +122,14 @@ Both are built from the same source and signed with the same key. If **Settings 
 
 ## 🔒 Privacy
 
+<!-- privacy:start -->
 No account, no analytics and no backend of its own. Everything the app connects to:
 
 - **The wiki:** FMHY's public GitHub repository [fmhy/edit](https://github.com/fmhy/edit) (jsDelivr as a fallback), FMHY SafeGuard, the filter lists, fmhy.net for NEW badges, and the change history from [fmhy-tracker](https://fmhy-tracker.pages.dev/) and a static file on this repository's GitHub Pages. All of it is parsed on your phone.
 - **Update checks:** this repository's GitHub releases, on the GitHub build. Switch them off under Settings → App updates.
 - **Connection details:** the VPN and Tor status asks `am.i.mullvad.net` which IP address sites see.
 - **Only if you turn them on:** VirusTotal and Hybrid Analysis (with your own keys), the Smart search model download from this repository's releases, and FMHY X sync, which sends saved sites and folder names to x.fmhy.bid (mirror d.fmhy.bid). Notes and adult-section saves never leave the phone.
+<!-- privacy:end -->
 
 ## 🔧 Building
 
@@ -147,6 +149,7 @@ Needs JDK 17 or newer and the Android SDK. Release builds are unsigned unless a 
 | `pipeline/` | Python pipeline that builds wiki snapshots and the change history from fmhy/edit |
 | `baselineprofile/` | Baseline profile for a fast first launch |
 | `tools/` | Icons, store screenshots, emulator and release helpers |
+| `site/` | The website on GitHub Pages: static pages, build and check scripts |
 
 ## 🙏 Credits
 
