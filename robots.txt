@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://omeg4-dev.github.io/fmhy-android/sitemap.xml

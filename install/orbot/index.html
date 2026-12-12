@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use FMHY for Android over Tor with Orbot · FMHY for Android</title>
+<meta name="description" content="Send all FMHY for Android tabs, sync, downloads and update checks through the Tor network with Orbot.">
+<link rel="canonical" href="https://omeg4-dev.github.io/fmhy-android/install/orbot/">
+<meta name="theme-color" content="#0b0b10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fafafc" media="(prefers-color-scheme: light)">
+<meta property="og:title" content="Use FMHY for Android over Tor with Orbot · FMHY for Android">
+<meta property="og:description" content="Send all FMHY for Android tabs, sync, downloads and update checks through the Tor network with Orbot.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://omeg4-dev.github.io/fmhy-android/install/orbot/">
+<meta property="og:image" content="https://omeg4-dev.github.io/fmhy-android/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/fmhy-android/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/fmhy-android/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/fmhy-android/apple-touch-icon.png">
+<link rel="preload" href="/fmhy-android/static/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fmhy-android/static/site.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="/fmhy-android/static/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/fmhy-android/">
+      <img src="/fmhy-android/img/logo.webp" width="28" height="28" alt="">
+      <span>FMHY for Android</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="/fmhy-android/#features">Features</a>
+      <a class="nav-install" href="/fmhy-android/install/" aria-current="page">Install</a>
+      <a href="/fmhy-android/privacy/">Privacy</a>
+    </nav>
+    <div class="hdr-actions">
+      <a class="hdr-cta" href="https://github.com/omeg4-dev/fmhy-android" aria-label="FMHY for Android on GitHub">
+        <svg class="ico ico-github" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.1-1.46-1.1-1.46-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+        <span>Star on GitHub</span>
+      </a>
+      <a class="hdr-dl" href="https://github.com/omeg4-dev/fmhy-android/releases/download/v1.5.0/fmhy-1.5.0-android.apk"><svg class="ico" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /> </svg><span>Download</span></a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<article class="page-article">
+  <div class="wrap narrow">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/fmhy-android/install/">Install help</a>
+      <svg class="ico" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /> </svg>
+      <span>Orbot (Tor)</span>
+    </nav>
+    <header class="page-head">
+      <h1>Use FMHY for Android over Tor with Orbot</h1>
+    </header>
+    <div class="prose">
+      <p>This sends everything the app does (all browser tabs, wiki sync, downloads, update checks) through the <a href="https://www.torproject.org/">Tor network</a>, so sites see a Tor address instead of yours. It takes about 5 minutes to set up.</p>
+<h2 id="what-you-need">What you need</h2>
+<ul>
+<li><strong>FMHY for Android 1.4.0 or newer.</strong></li>
+<li><strong>Orbot</strong>, the Tor app by the Guardian Project: from <a href="https://play.google.com/store/apps/details?id=org.torproject.android">Google Play</a>, <a href="https://orbot.app">orbot.app</a>, <a href="https://github.com/guardianproject/orbot-android/releases">GitHub</a>, or F-Droid with the Guardian Project repository switched on.</li>
+<li>An up-to-date <strong>Android System WebView</strong> (update it in your app store).</li>
+</ul>
+<h2 id="setup">Setup</h2>
+<h3 id="1-start-orbot">1. Start Orbot</h3>
+<ol>
+<li>Open Orbot and tap <strong>Connect</strong>.</li>
+<li>Android asks to set up a VPN connection. Tap <strong>OK</strong>.</li>
+<li>Wait until Orbot says <strong>Connected</strong>.</li>
+</ol>
+<img class="orbot-img" src="/fmhy-android/img/orbot/orbot-connected.webp" width="260" height="578" alt="Orbot showing Connected" loading="lazy" decoding="async">
+<h3 id="2-turn-on-the-proxy-in-fmhy">2. Turn on the proxy in FMHY</h3>
+<ol>
+<li>Open FMHY and tap the gear icon.</li>
+<li>Go to <strong>VPN &amp; proxy</strong> and scroll to <strong>Proxy</strong>.</li>
+<li>Choose <strong>Orbot (Tor)</strong> and tap <strong>Apply</strong>.</li>
+</ol>
+<p>Leave <strong>Allow JavaScript</strong> off. Read <a href="#javascript">JavaScript</a> before you change it.</p>
+<img class="orbot-img" src="/fmhy-android/img/orbot/fmhy-proxy-dialog.webp" width="260" height="578" alt="The Proxy dialog in FMHY with Orbot (Tor) selected" loading="lazy" decoding="async">
+<h3 id="3-check-that-it-works">3. Check that it works</h3>
+<p>Open <code>https://check.torproject.org</code> in the FMHY browser: paste it into the address bar. The page should say <strong>Congratulations. This browser is configured to use Tor.</strong> The extra line saying it is not Tor Browser is expected.</p>
+<p>The ring around the site icon is <strong>purple</strong>. Tap it to see the details.</p>
+<div class="orbot-shots"><img class="orbot-img" src="/fmhy-android/img/orbot/fmhy-tor-check.webp" width="260" height="578" alt="The Tor check page in FMHY with a purple ring" loading="lazy" decoding="async"><img class="orbot-img" src="/fmhy-android/img/orbot/fmhy-connection-details.webp" width="260" height="578" alt="Connection details saying Protected by Orbot" loading="lazy" decoding="async"></div>
+<h2 id="what-the-colours-mean">What the colours mean</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Ring colour</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Purple</td>
+<td>Encrypted page (HTTPS), sent through Orbot</td>
+</tr>
+<tr>
+<td>Green</td>
+<td>Encrypted page, sent through a VPN</td>
+</tr>
+<tr>
+<td>Amber</td>
+<td>Encrypted page, but the site sees your own IP address</td>
+</tr>
+<tr>
+<td>Red</td>
+<td>Page is not encrypted (HTTP), with or without Orbot</td>
+</tr>
+</tbody>
+</table></div>
+<p>The ring is on by default (<strong>Settings &gt; VPN &amp; proxy &gt; Show VPN and HTTPS ring</strong>). You can also show a lock icon on the Home screen with <strong>Show VPN icon on Home</strong>; it turns purple too.</p>
+<img class="orbot-img" src="/fmhy-android/img/orbot/fmhy-home-icon.webp" width="260" height="578" alt="Purple lock icon on the FMHY Home screen" loading="lazy" decoding="async">
+<p>Purple means the Orbot proxy is <strong>selected</strong> in FMHY. It does not prove that Orbot is running. If Orbot stops, pages show <strong>Cannot connect through Orbot</strong> and nothing is sent outside Tor.</p>
+<h2 id="keep-your-other-vpn-optional">Keep your other VPN (optional)</h2>
+<p>Android allows only one VPN at a time. To keep using another VPN, run Orbot as a proxy only:</p>
+<ol>
+<li>In Orbot, switch <strong>Connect</strong> off.</li>
+<li>Open the <strong>More</strong> tab (three dots), then <strong>Orbot Settings &gt; General</strong>, and turn on <strong>Power User Mode</strong>.</li>
+<li>Go back to the first tab and tap <strong>Connect</strong>.</li>
+<li>Orbot asks for the <strong>Alarms &amp; reminders</strong> permission, which keeps it running in the background. Allow it, go back and tap <strong>Connect</strong> again.</li>
+<li>If Orbot warns about battery optimisation, tap <strong>Disable Battery Optimizations</strong> so Android does not close it.</li>
+</ol>
+<p>Then connect your other VPN and keep the FMHY proxy on <strong>Orbot (Tor)</strong>.</p>
+<h2 id="other-way-let-orbots-vpn-cover-fmhy">Other way: let Orbot's VPN cover FMHY</h2>
+<p>You can leave the FMHY proxy <strong>Off</strong> and let Orbot do all the work:</p>
+<ol>
+<li>In Orbot (Power User Mode off), tap <strong>Choose apps</strong> and tick <strong>FMHY</strong>. Without a choice, Orbot covers the whole device.</li>
+<li>Tap <strong>Connect</strong>, or <strong>Refresh Connection</strong> if Orbot is already connected.</li>
+</ol>
+<p>The ring in FMHY is then <strong>green</strong>, because Android reports an ordinary VPN. Check the connection on <code>https://check.torproject.org</code>.</p>
+<p>The difference: with the FMHY proxy on, the app refuses to connect when Orbot is not running. With the proxy off, switching Orbot off sends your traffic over your normal connection.</p>
+<h2 id="good-to-know">Good to know</h2>
+<ul>
+<li><strong>Slower.</strong> Tor is much slower than a normal connection, especially for video and downloads.</li>
+<li><strong>Blocked sites.</strong> Some sites block Tor or ask for many captchas.</li>
+<li><strong>Other apps are not covered.</strong> A link you open in another browser or app does not use the FMHY proxy.</li>
+<li><strong>Google Safe Browsing</strong> is off while a proxy is set.</li>
+<li><strong>Backups</strong> do not include the proxy. Set it again after restoring a backup or moving to a new phone.</li>
+<li><strong>Disable browsing without VPN</strong> still needs a real VPN. If you use Orbot in Power User Mode without another VPN, turn that setting off.</li>
+<li>Tor hides your IP address. It does not make you anonymous if you sign in to accounts or share personal details.</li>
+</ul>
+<h3 id="javascript">JavaScript</h3>
+<p>While the proxy is on, JavaScript is off, so some sites will not work. You can switch on <strong>Allow JavaScript</strong> in the Proxy dialog, but sites can then learn your real IP address (through WebRTC). The built-in block is not airtight. Leave it off if hiding your IP matters.</p>
+<h2 id="problems">Problems</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Cannot connect through Orbot</strong></td>
+<td>Open Orbot and check that it says <strong>Connected</strong>, then tap <strong>Retry</strong> in FMHY.</td>
+</tr>
+<tr>
+<td>It still fails while Orbot is connected</td>
+<td>Look at the <strong>SOCKS Port</strong> on Orbot's <strong>More</strong> tab. If it is not 9050, choose <strong>Custom</strong> in FMHY: <strong>SOCKS5</strong>, host <code>127.0.0.1</code>, and that port. The ring does not turn purple with a custom proxy.</td>
+</tr>
+<tr>
+<td>Orbot never finishes connecting</td>
+<td>Your network may block Tor. In Orbot, tap <strong>Set Transport</strong> and try a bridge.</td>
+</tr>
+<tr>
+<td>The Proxy setting is greyed out</td>
+<td>Update <strong>Android System WebView</strong>. Very old versions cannot use a proxy.</td>
+</tr>
+<tr>
+<td>A page is blank or broken</td>
+<td>It probably needs JavaScript. See <a href="#javascript">JavaScript</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="turn-it-off">Turn it off</h2>
+<p>In FMHY go to <strong>Settings &gt; VPN &amp; proxy &gt; Proxy</strong>, choose <strong>Off</strong> and tap <strong>Apply</strong>. Then switch Orbot off.</p>
+<hr />
+<p><em>Checked with Orbot 17.9.6. Button names can differ in other Orbot versions.</em></p>
+
+    </div>
+  </div>
+</article>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="/fmhy-android/">
+          <img src="/fmhy-android/img/logo.webp" width="28" height="28" alt="">
+          <span>FMHY for Android</span>
+        </a>
+        <p class="footer-disclaimer">A fan project, not made by the FMHY team. Which sites get listed is up to them.</p>
+        <p class="footer-ver">v1.5.0 · GPL-3.0-or-later</p>
+      </div>
+      <div class="footer-col">
+        <h3>App</h3>
+        <ul>
+          <li><a href="https://github.com/omeg4-dev/fmhy-android/releases/download/v1.5.0/fmhy-1.5.0-android.apk">Download APK</a></li>
+          <li><a href="/fmhy-android/install/">Install help</a></li>
+          <li><a href="/fmhy-android/install/orbot/">Use with Tor (Orbot)</a></li>
+          <li><a href="/fmhy-android/privacy/">Privacy</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <ul>
+          <li><a href="https://github.com/omeg4-dev/fmhy-android">Source code <svg class="ico ico-ext" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </svg></a></li>
+          <li><a href="https://github.com/omeg4-dev/fmhy-android/releases">Releases <svg class="ico ico-ext" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </svg></a></li>
+          <li><a href="https://github.com/omeg4-dev/fmhy-android/issues">Report a bug <svg class="ico ico-ext" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </svg></a></li>
+          <li><a href="/fmhy-android/static/LICENSES.txt">Licences</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>FMHY</h3>
+        <ul>
+          <li><a href="https://fmhy.net">fmhy.net <svg class="ico ico-ext" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </svg></a></li>
+          <li><a href="https://fmhy.net/other/contributing">Suggest a site <svg class="ico ico-ext" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </svg></a></li>
+          <li><a href="https://fmhy.net/misc#:~:text=FMHY%20Android,App">Listed on FMHY <svg class="ico ico-ext" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </svg></a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>Wiki content by the FMHY team and contributors.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
