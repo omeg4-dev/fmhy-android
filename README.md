@@ -17,7 +17,7 @@ Unofficial · Android 8.0+ · Open source · No ads · No tracking
 
 <br>
 
-<img src=".github/readme/gallery.png" width="100%" alt="Screenshots: the whole wiki in your pocket; find anything in a second; the best sites, starred; check a link before you click; a browser made for the wiki; never miss what changed; keep what you love; make it yours">
+<a href="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src=".github/readme/screenshot-1.png" width="25%" alt="The whole wiki, in your pocket"></a><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png"><img src=".github/readme/screenshot-2.png" width="25%" alt="Find anything in a second"></a><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png"><img src=".github/readme/screenshot-3.png" width="25%" alt="The best sites, starred"></a><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png"><img src=".github/readme/screenshot-4.png" width="25%" alt="Check a link before you click"></a>
 
 </div>
 
@@ -30,6 +30,8 @@ Unofficial · Android 8.0+ · Open source · No ads · No tracking
 - **Private by design.** No account, no analytics, no backend. The app reads FMHY's public repository directly.
 
 ## 🧰 All features
+
+<p align="center"><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png"><img src=".github/readme/screenshot-5.png" width="25%" alt="A browser made for the wiki"></a><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png"><img src=".github/readme/screenshot-6.png" width="25%" alt="Never miss what changed"></a><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png"><img src=".github/readme/screenshot-7.png" width="25%" alt="Keep what you love"></a><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png"><img src=".github/readme/screenshot-8.png" width="25%" alt="Make it yours"></a></p>
 
 <details>
 <summary><b>Wiki and search</b></summary>

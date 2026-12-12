@@ -2,7 +2,7 @@
 """README artwork: the button set and the screenshot gallery in .github/readme/.
 
 Buttons are SVG with the text converted to outlines (Roboto), so they look the same on every system.
-The gallery is composed from the store frames in fastlane/.../phoneScreenshots (run store-frames.py first).
+The screenshot tiles are made from the store frames in fastlane/.../phoneScreenshots (run store-frames.py first).
 
 Usage: uv run --with fonttools --with pillow tools/readme-assets.py
 """
@@ -44,16 +44,6 @@ def text_path(font: TTFont, text: str, size: float, x: float, y: float, spacing:
     return pen.getCommands(), cx - x - spacing
 
 
-def logo_tile() -> str:
-    """The FMHY logo as vectors: white play triangle with a cyan-to-pink glow on a black tile."""
-    y = (H - TILE) / 2
-    tri = "M15 11.5 30 20 15 28.5Z"
-    return (f'<rect x="10" y="{y}" width="{TILE}" height="{TILE}" rx="11" fill="#000"/>'
-            f'<g transform="translate(10 {y})">'
-            f'<path d="{tri}" fill="none" stroke="url(#glow)" stroke-width="3.2" stroke-linejoin="round" filter="url(#blur)"/>'
-            f'<path d="{tri}" fill="#fff" stroke="url(#glow)" stroke-width="1.1" stroke-linejoin="round"/></g>')
-
-
 def icon_tile(fill: str, icon: str) -> str:
     y = (H - TILE) / 2
     return (f'<rect x="10" y="{y}" width="{TILE}" height="{TILE}" rx="11" fill="{fill}"/>'
@@ -63,6 +53,8 @@ def icon_tile(fill: str, icon: str) -> str:
 # Icons drawn on a 40x40 tile
 ICON_DOWNLOAD = ('<path d="M20 10v14m0 0-6-6m6 6 6-6M12 29h16" fill="none" stroke="#fff" '
                  'stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>')
+ICON_PLAY = ('<path d="M16 12.5 28.5 20 16 27.5Z" fill="#fff" stroke="#fff" stroke-width="2.2" '
+             'stroke-linejoin="round"/>')
 ICON_COFFEE = ('<path d="M11 15h15v8a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6z" fill="#1a1a1a"/>'
                '<path d="M26 17h2a3 3 0 0 1 0 6h-2" fill="none" stroke="#1a1a1a" stroke-width="2.4"/>'
                '<path d="M15 9.5c0 1.5 1.5 1.5 1.5 3M20 9.5c0 1.5 1.5 1.5 1.5 3" fill="none" stroke="#1a1a1a" '
@@ -83,10 +75,6 @@ def button(name: str, over: str, label: str, tile: str, border=BORDER) -> None:
     <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="{border[0]}"/><stop offset=".5" stop-color="{border[1]}"/><stop offset="1" stop-color="{border[2]}"/>
     </linearGradient>
-    <linearGradient id="glow" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#38e1ff"/><stop offset="1" stop-color="#ff3df2"/>
-    </linearGradient>
-    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.4"/></filter>
     <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#2fb8d6"/><stop offset=".55" stop-color="#7a5af0"/><stop offset="1" stop-color="#e055c8"/>
     </linearGradient>
@@ -108,24 +96,26 @@ def rounded(img: Image.Image, r: int) -> Image.Image:
     return out
 
 
-def gallery() -> None:
-    """8 frames, 4 per row, equal gaps, rounded corners, transparent background (fits light and dark)."""
-    frames = [Image.open(SHOTS / f"{i}.png").convert("RGB") for i in range(1, 9)]
-    fw, gap, radius = 420, 28, 30
-    fh = round(frames[0].height * fw / frames[0].width)
-    cols, rows = 4, 2
-    canvas = Image.new("RGBA", (cols * fw + (cols - 1) * gap, rows * fh + (rows - 1) * gap), (0, 0, 0, 0))
-    for i, f in enumerate(frames):
+def screenshots() -> None:
+    """One file per store frame: rounded corners and a transparent margin, so tiles placed side by side
+    (no whitespace between the tags) get even gaps in light and dark mode."""
+    fw, margin, radius = 420, 14, 30
+    for old in OUT.glob("gallery.*"):
+        old.unlink()
+    for i in range(1, 9):
+        f = Image.open(SHOTS / f"{i}.png").convert("RGB")
+        fh = round(f.height * fw / f.width)
         tile = rounded(f.resize((fw, fh), Image.LANCZOS), radius)
-        canvas.alpha_composite(tile, ((i % cols) * (fw + gap), (i // cols) * (fh + gap)))
-    canvas.save(OUT / "gallery.png", optimize=True)
+        canvas = Image.new("RGBA", (fw + 2 * margin, fh + 2 * margin), (0, 0, 0, 0))
+        canvas.alpha_composite(tile, (margin, margin))
+        canvas.save(OUT / f"screenshot-{i}.png", optimize=True)
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-button("download", "Download the", "Android APK", icon_tile("url(#tile)", ICON_DOWNLOAD))
-button("fmhy", "Featured on", "FMHY", logo_tile())
+button("download", "Get it on", "GitHub", icon_tile("url(#tile)", ICON_DOWNLOAD))
+button("fmhy", "Featured on", "FMHY", icon_tile("url(#tile)", ICON_PLAY))
 button("coffee", "Buy me a", "Coffee", icon_tile("#ffdd00", ICON_COFFEE))
 button("kofi", "Support me on", "Ko-fi", icon_tile("#ff5e5b", ICON_HEART))
-gallery()
+screenshots()
 for p in sorted(OUT.iterdir()):
     print(f"{p.relative_to(ROOT)}  {p.stat().st_size // 1024} KB")
