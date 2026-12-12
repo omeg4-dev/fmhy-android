@@ -525,7 +525,7 @@ def build_site(release: ReleaseInfo, out_dir: Path, *, sync_readme: bool = False
         },
     )
     home_html = render_page(
-        title="FMHY for Android: the whole FMHY wiki in your pocket",
+        title="FMHY for Android",
         description="Searchable, offline and safer to browse. All 22,000+ sites from FMHY, on your phone.",
         rel_path="",
         nav_current="home",
@@ -583,7 +583,7 @@ def build_site(release: ReleaseInfo, out_dir: Path, *, sync_readme: bool = False
         },
     )
     orbot_html = render_page(
-        title=f"{orbot_title} · FMHY for Android",
+        title="Tor setup · FMHY for Android",
         description="Send all FMHY for Android tabs, sync, downloads and update checks through the Tor network with Orbot.",
         rel_path="install/orbot/",
         nav_current="install",
