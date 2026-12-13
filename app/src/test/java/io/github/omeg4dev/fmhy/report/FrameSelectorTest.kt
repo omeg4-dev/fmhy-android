@@ -23,13 +23,13 @@ class FrameSelectorTest {
 
         assertEquals(
             listOf(
-                "Buffer.read(Buffer.kt:10)",
-                "RealBufferedSource.require(RealBufferedSource.kt:20)",
-                "CallServerInterceptor.intercept(CallServer.kt:30)",
+                "okio.Buffer.read(Buffer.kt:10)",
+                "okio.RealBufferedSource.require(RealBufferedSource.kt:20)",
+                "okhttp3.internal.http.CallServerInterceptor.intercept(CallServer.kt:30)",
                 "\u2026 2 frames",
-                "Sync.fetch(Sync.kt:60)",
+                "io.github.omeg4dev.fmhy.data.Sync.fetch(Sync.kt:60)",
                 "\u2026 1 frames",
-                "AppContainer.runSync(AppContainer.kt:80)",
+                "io.github.omeg4dev.fmhy.di.AppContainer.runSync(AppContainer.kt:80)",
             ),
             selected,
         )
@@ -44,8 +44,8 @@ class FrameSelectorTest {
         val selected = FrameSelector.select(trace, appPackage = "io.github.omeg4dev.fmhy", max = 12)
 
         assertEquals(12, selected.size)
-        assertEquals("Buffer.m0(Buffer.kt:100)", selected.first())
-        assertEquals("Buffer.m11(Buffer.kt:111)", selected.last())
+        assertEquals("okio.Buffer.m0(Buffer.kt:100)", selected.first())
+        assertEquals("okio.Buffer.m11(Buffer.kt:111)", selected.last())
     }
 
     @Test
@@ -65,13 +65,13 @@ class FrameSelectorTest {
 
         assertEquals(
             listOf(
-                "A.a(A.kt:1)",
-                "B.b(B.kt:2)",
-                "C.c(C.kt:3)",
+                "okio.A.a(A.kt:1)",
+                "okio.B.b(B.kt:2)",
+                "okio.C.c(C.kt:3)",
                 "\u2026 1 frames",
-                "E.e(E.kt:5)",
-                "F.f(F.kt:6)",
-                "G.g(G.kt:7)",
+                "io.github.omeg4dev.fmhy.E.e(E.kt:5)",
+                "io.github.omeg4dev.fmhy.F.f(F.kt:6)",
+                "io.github.omeg4dev.fmhy.G.g(G.kt:7)",
             ),
             selected,
         )

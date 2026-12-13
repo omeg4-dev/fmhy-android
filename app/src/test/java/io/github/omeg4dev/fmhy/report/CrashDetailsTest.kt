@@ -77,10 +77,10 @@ class CrashDetailsTest {
         assertEquals("Wrapper <url>", crashDetails.wrappedIn.single().message)
         assertEquals(
             listOf(
-                "Activity.performCreate(Activity.java:100)",
-                "MainActivity.onCreate(MainActivity.kt:42)",
-                "OkHttpClient.newCall(OkHttpClient.kt:50)",
-                "CrashReportStore.save(CrashReportStore.kt:15)",
+                "android.app.Activity.performCreate(Activity.java:100)",
+                "io.github.omeg4dev.fmhy.MainActivity.onCreate(MainActivity.kt:42)",
+                "okhttp3.OkHttpClient.newCall(OkHttpClient.kt:50)",
+                "io.github.omeg4dev.fmhy.report.CrashReportStore.save(CrashReportStore.kt:15)",
             ),
             crashDetails.frames,
         )

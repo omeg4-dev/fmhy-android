@@ -163,7 +163,7 @@ class IssueUrlBuilderTest {
         assertEquals("java.lang.OutOfMemoryError", crashDetails.exceptionClass)
         assertEquals("Failed to allocate 4194320 bytes", crashDetails.message)
         assertEquals(12, crashDetails.frames.size)
-        assertEquals("Buffer.readByteArray0(Buffer.kt:100)", crashDetails.frames[0])
+        assertEquals("okio.Buffer.readByteArray0(Buffer.kt:100)", crashDetails.frames[0])
     }
 
     @Test
@@ -178,7 +178,10 @@ class IssueUrlBuilderTest {
         val crashDetails = CrashDetails.from(e, appPackage = "io.github.omeg4dev.fmhy")
 
         assertEquals(
-            listOf("ArrayList.add(ArrayList.java:1)", "a.b(SourceFile:77)"),
+            listOf(
+                "java.util.ArrayList.add(ArrayList.java:1)",
+                "io.github.omeg4dev.fmhy.browser.adblock.a.b(SourceFile:77)",
+            ),
             crashDetails.frames,
         )
     }

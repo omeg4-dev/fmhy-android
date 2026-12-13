@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Retrace an FMHY Android crash report using an R8 mapping file.
+
+Usage:
+  tools/crash-retrace 42
+  tools/crash-retrace --file report.md
+  tools/crash-retrace - < report.md
+  tools/crash-retrace --file report.md --mapping app/build/outputs/mapping/githubRelease/mapping.txt
+  tools/crash-retrace --self-test
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+APP_VERSION_RE = re.compile(r"^App version:\s*([^\s(]+)")
+SKIP_MARKER_RE = re.compile(r"^(?:\u2026|\.\.\.)\s+\d+\s+frames?$")
+HEADER_PREFIXES = (
+    "Crash:",
+    "Message:",
+    "Thread:",
+    "Memory:",
+    "Memory at exit:",
+    "Timing:",
+    "Screen:",
+)
+SECTION_BOUNDARY_PREFIXES = (
+    "## ",
+    "Wrapped in:",
+    "Suppressed:",
+    "Exit reason:",
+    "Memory:",
+    "Memory at exit:",
+    "CPU ABI:",
+    "Timing:",
+    "Screen:",
+    "Recent events",
+    "Web address:",
+)
+
+SELF_TEST_SAMPLE = """## What happened
+Area: Other
+(not described)
+
+## Technical details
+App version: 1.6.0 (26, github release)
+Android version: 13 (API 33)
+Device model: Pixel 8
+Crash: java.lang.OutOfMemoryError
+Message: Failed to allocate bytes
+Thread: main
+Where:
+z7.d.i(SourceFile:615)
+\u2026 3 frames
+io.github.omeg4dev.fmhy.report.b.a(SourceFile:10)
+Wrapped in: java.lang.RuntimeException: outer
+  io.github.omeg4dev.fmhy.MainActivity.onCreate(SourceFile:42)
+  \u2026 2 frames
+  io.github.omeg4dev.fmhy.FmhyApp.onCreate(SourceFile:12)
+Suppressed: kotlinx.coroutines.internal.DiagnosticCoroutineContextException: [t1]
+Memory: app heap 61 of 64 MB (memory class 64 MB)
+Timing: 4 s after start
+Screen: Main / Home
+"""
+
+
+@dataclass
+class ParsedReport:
+    app_version: str | None
+    crash_class: str | None
+    headers: list[str]
+    primary_frames: list[str]
+    wrapped_blocks: list[tuple[str, list[str]]]
+
+
+def parse_report(text: str) -> ParsedReport:
+    app_version: str | None = None
+    crash_class: str | None = None
+    headers: list[str] = []
+    primary_frames: list[str] = []
+    wrapped_blocks: list[tuple[str, list[str]]] = []
+
+    mode: str | None = None
+    for raw_line in text.splitlines():
+        line = raw_line.rstrip()
+
+        if mode == "where":
+            if not line or line.startswith(SECTION_BOUNDARY_PREFIXES):
+                mode = None
+            elif SKIP_MARKER_RE.match(line.strip()) or line.strip() == "(none)":
+                continue
+            else:
+                primary_frames.append(line.strip())
+                continue
+
+        if mode == "wrapped":
+            if raw_line.startswith("  ") and raw_line.strip():
+                frame = raw_line[2:].strip()
+                if not SKIP_MARKER_RE.match(frame):
+                    wrapped_blocks[-1][1].append(frame)
+                continue
+            mode = None
+
+        m = APP_VERSION_RE.match(line)
+        if m and m.group(1) != "Unknown":
+            app_version = m.group(1)
+
+        if line.startswith("Crash:"):
+            crash_class = line.split(":", 1)[1].strip() or None
+
+        if line.startswith(HEADER_PREFIXES):
+            headers.append(line)
+
+        if line == "Where:":
+            mode = "where"
+        elif line.startswith("Wrapped in:"):
+            wrapped_header = line.split(":", 1)[1].strip()
+            wrapped_blocks.append((wrapped_header, []))
+            mode = "wrapped"
+
+    return ParsedReport(
+        app_version=app_version,
+        crash_class=crash_class,
+        headers=headers,
+        primary_frames=primary_frames,
+        wrapped_blocks=wrapped_blocks,
+    )
+
+
+def build_java_stack(parsed: ParsedReport) -> str:
+    out: list[str] = []
+    if parsed.primary_frames:
+        out.append(parsed.crash_class or "Exception")
+        for frame in parsed.primary_frames:
+            out.append(f"\tat {frame}")
+    for wrapped_header, frames in parsed.wrapped_blocks:
+        if not frames:
+            continue
+        if not out:
+            out.append(parsed.crash_class or "Exception")
+        out.append(f"Caused by: {wrapped_header or 'Exception'}")
+        for frame in frames:
+            out.append(f"\tat {frame}")
+    return "\n".join(out) + ("\n" if out else "")
+
+
+def exit_error(msg: str) -> None:
+    print(msg, file=sys.stderr)
+    raise SystemExit(2)
+
+
+def find_mapping(mapping_arg: str | None, app_version: str | None) -> Path:
+    if mapping_arg is not None:
+        path = Path(mapping_arg)
+        if not path.is_file():
+            exit_error(f"crash-retrace: mapping file not found: {path}")
+        return path
+    if not app_version:
+        exit_error("crash-retrace: could not find 'App version:' in report (pass --mapping PATH)")
+    expected = REPO / "dist" / f"fmhy-{app_version}-mapping.txt"
+    if not expected.is_file():
+        exit_error(f"crash-retrace: mapping file not found: {expected}")
+    return expected
+
+
+def find_retrace() -> Path:
+    sdk_env = os.environ.get("ANDROID_HOME")
+    android_home = Path(sdk_env).expanduser() if sdk_env else (Path.home() / "Android" / "Sdk")
+    retrace_bin = android_home / "cmdline-tools" / "latest" / "bin" / "retrace"
+    if not retrace_bin.is_file():
+        exit_error(
+            f"crash-retrace: retrace tool not found at {retrace_bin} "
+            "(set ANDROID_HOME or install Android SDK command-line tools)",
+        )
+    return retrace_bin
+
+
+def run_retrace(retrace_bin: Path, mapping_path: Path, stack_text: str) -> str:
+    temp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            suffix=".txt",
+            delete=False,
+            encoding="utf-8",
+        ) as tmp:
+            tmp.write(stack_text)
+            temp_path = tmp.name
+        proc = subprocess.run(
+            [str(retrace_bin), str(mapping_path), temp_path],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            detail = proc.stderr.strip() or f"retrace exited with {proc.returncode}"
+            exit_error(f"crash-retrace: retrace failed: {detail}")
+        return proc.stdout
+    finally:
+        if temp_path is not None and os.path.exists(temp_path):
+            os.unlink(temp_path)
+
+
+def run_self_test() -> int:
+    parsed = parse_report(SELF_TEST_SAMPLE)
+    stack = build_java_stack(parsed)
+    assert parsed.app_version == "1.6.0", parsed.app_version
+    assert parsed.primary_frames == [
+        "z7.d.i(SourceFile:615)",
+        "io.github.omeg4dev.fmhy.report.b.a(SourceFile:10)",
+    ], parsed.primary_frames
+    assert len(parsed.wrapped_blocks) == 1
+    assert parsed.wrapped_blocks[0][1] == [
+        "io.github.omeg4dev.fmhy.MainActivity.onCreate(SourceFile:42)",
+        "io.github.omeg4dev.fmhy.FmhyApp.onCreate(SourceFile:12)",
+    ], parsed.wrapped_blocks
+    assert "Caused by: java.lang.RuntimeException: outer" in stack
+    assert "\tat io.github.omeg4dev.fmhy.report.b.a(SourceFile:10)" in stack
+    assert "frames" not in stack
+    print(stack, end="")
+    return 0
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Retrace an FMHY crash report.")
+    parser.add_argument(
+        "target",
+        nargs="?",
+        help="GitHub issue number, or '-' for stdin",
+    )
+    parser.add_argument(
+        "--file",
+        help="Read crash report from file (or '-' for stdin)",
+    )
+    parser.add_argument(
+        "--mapping",
+        help="Path to R8 mapping.txt (overrides dist/fmhy-X.Y.Z-mapping.txt)",
+    )
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="Parse an embedded sample report and print extracted Java stack",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    if args.self_test:
+        return run_self_test()
+
+    if args.target is None and args.file is None:
+        exit_error("crash-retrace: pass an issue number, --file PATH, or '-' for stdin")
+    if args.target is not None and args.file is not None:
+        exit_error("crash-retrace: pass either a positional target or --file, not both")
+
+    if args.file == "-" or args.target == "-":
+        report_text = sys.stdin.read()
+    elif args.file is not None:
+        path = Path(args.file)
+        if not path.is_file():
+            exit_error(f"crash-retrace: report file not found: {path}")
+        report_text = path.read_text(encoding="utf-8")
+    else:
+        proc = subprocess.run(
+            ["gh", "issue", "view", args.target, "--json", "body", "-q", ".body"],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            detail = proc.stderr.strip() or f"gh exited with {proc.returncode}"
+            exit_error(f"crash-retrace: failed to fetch issue {args.target}: {detail}")
+        report_text = proc.stdout
+
+    parsed = parse_report(report_text)
+    mapping_path = find_mapping(args.mapping, parsed.app_version)
+    stack_text = build_java_stack(parsed)
+
+    for header in parsed.headers:
+        print(header)
+
+    if not stack_text:
+        print("(no frames to retrace)")
+        return 0
+
+    retrace_bin = find_retrace()
+    retraced = run_retrace(retrace_bin, mapping_path, stack_text)
+    if parsed.headers:
+        print()
+    print(retraced.rstrip("\n"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

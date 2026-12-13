@@ -42,7 +42,7 @@ class ReportTextCrashTest {
                 ThrowableInfo(
                     className = "java.lang.RuntimeException",
                     message = "outer msg",
-                    frames = listOf("a.b(SourceFile:3)"),
+                    frames = listOf("io.github.omeg4dev.fmhy.a.b(SourceFile:3)"),
                 ),
             ),
             suppressed = listOf(
@@ -89,7 +89,7 @@ class ReportTextCrashTest {
             … 3 frames
             x.y.run(SourceFile:12)
             Wrapped in: java.lang.RuntimeException: outer msg
-              a.b(SourceFile:3)
+              io.github.omeg4dev.fmhy.a.b(SourceFile:3)
             Suppressed: kotlinx.coroutines.internal.DiagnosticCoroutineContextException: [t1{Cancelling}@23b6f55, Dispatchers.Main.immediate]
             Exit reason: low memory killer
             Memory: app heap 61 of 64 MB (memory class 64 MB) · device RAM 3,800 MB, 412 MB free, low-RAM device: yes, low memory: yes
@@ -148,8 +148,12 @@ class ReportTextCrashTest {
     fun worstCaseCrashSectionStaysWithin4000Chars() {
         val longMsg = "x".repeat(200) + "\u2026"
         val longClass = "io.github.omeg4dev.fmhy.feature.subpackage.VeryLongClassNameForWorstCaseSizeTesting"
-        val longFrames12 = List(12) { i -> "VeryLongClassNameForWorstCaseSizeTesting.veryLongMethodNameHere$i(SourceFile:${100 + i})" }
-        val longWrappedFrames6 = List(6) { i -> "WrapperClassForWorstCaseTesting.handleWrapperMethod$i(SourceFile:${200 + i})" }
+        val longFrames12 = List(12) { i ->
+            "io.github.omeg4dev.fmhy.feature.subpackage.VeryLongClassNameForWorstCaseSizeTesting.veryLongMethodNameHere$i(SourceFile:${100 + i})"
+        }
+        val longWrappedFrames6 = List(6) { i ->
+            "io.github.omeg4dev.fmhy.feature.subpackage.WrapperClassForWorstCaseTesting.handleWrapperMethod$i(SourceFile:${200 + i})"
+        }
         val longEvents15 = List(15) { i -> "-1${i}.5s adblock build start" }
 
         val env = CrashEnv(

@@ -79,9 +79,8 @@ object FrameSelector {
     }
 
     private fun formatElement(element: StackTraceElement): String {
-        val simpleClass = element.className.substringAfterLast('.')
         val fileName = element.fileName
         val fileInfo = if (fileName != null) "$fileName:${element.lineNumber}" else "${element.lineNumber}"
-        return "$simpleClass.${element.methodName}($fileInfo)"
+        return "${element.className}.${element.methodName}($fileInfo)"
     }
 }
