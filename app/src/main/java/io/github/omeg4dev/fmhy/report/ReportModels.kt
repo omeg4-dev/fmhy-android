@@ -33,8 +33,10 @@ data class CrashDetails(
             while (root.cause != null && root.cause !== root) {
                 root = root.cause!!
             }
-            val frames = root.stackTrace
-                .filter { it.className.startsWith(appPackage) }
+            // App frames first. When none survive (e.g. an OutOfMemoryError thrown inside a
+            // library), fall back to the top frames: class and method names only, never a message.
+            val appFrames = root.stackTrace.filter { it.className.startsWith(appPackage) }
+            val frames = (appFrames.ifEmpty { root.stackTrace.toList() })
                 .take(8)
                 .map { element ->
                     val simpleClass = element.className.substringAfterLast('.')

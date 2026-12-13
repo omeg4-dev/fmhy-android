@@ -175,4 +175,34 @@ class IssueUrlBuilderTest {
         assertEquals("MainActivity.onCreate(MainActivity.kt:42)", crashDetails.frames[0])
         assertEquals("CrashReportStore.save(CrashReportStore.kt:15)", crashDetails.frames[1])
     }
+
+    @Test
+    fun crashDetailsFallsBackToTopFramesWhenNoAppFrames() {
+        // OutOfMemoryError thrown inside a library: no frame from the app package.
+        val oom = OutOfMemoryError("Failed to allocate 4194320 bytes")
+        oom.stackTrace = Array(12) { i ->
+            StackTraceElement("okio.Buffer", "readByteArray$i", "Buffer.kt", 100 + i)
+        }
+
+        val crashDetails = CrashDetails.from(oom, appPackage = "io.github.omeg4dev.fmhy")
+
+        assertEquals("java.lang.OutOfMemoryError", crashDetails.exceptionClass)
+        assertEquals(8, crashDetails.frames.size)
+        assertEquals("Buffer.readByteArray0(Buffer.kt:100)", crashDetails.frames[0])
+        assertFalse(crashDetails.toString().contains("Failed to allocate"))
+    }
+
+    @Test
+    fun crashDetailsKeepsObfuscatedAppFramesInAppPackage() {
+        // Release builds keep package names (-keeppackagenames) but rename classes.
+        val e = IllegalStateException()
+        e.stackTrace = arrayOf(
+            StackTraceElement("java.util.ArrayList", "add", "ArrayList.java", 1),
+            StackTraceElement("io.github.omeg4dev.fmhy.browser.adblock.a", "b", "SourceFile", 77),
+        )
+
+        val crashDetails = CrashDetails.from(e, appPackage = "io.github.omeg4dev.fmhy")
+
+        assertEquals(listOf("a.b(SourceFile:77)"), crashDetails.frames)
+    }
 }
