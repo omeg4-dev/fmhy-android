@@ -1,0 +1,3 @@
+- First launch no longer crashes on phones with little memory
+- Crash reports show where the crash happened again
+- Crash reports carry more detail and also cover freezes and low-memory kills
