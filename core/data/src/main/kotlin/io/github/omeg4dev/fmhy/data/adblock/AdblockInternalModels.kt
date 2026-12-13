@@ -22,11 +22,39 @@ internal data class NetworkRule(
     val regexPattern: String?,
     val pattern: String,
     val token: String?,
-    var compiledRegex: Regex? = null,
     var lastMatchGen: Int = 0
 ) {
+    /** Compiled lazily on the first match attempt (see [FilterEngine.ruleRegex]): compiling every
+     *  rule up front held ~17k java.util.regex.Pattern objects on the heap during a build. */
+    @Volatile
+    internal var compiledRegex: Regex? = null
+
+    /** Written after [compiledRegex], so a reader that sees true also sees the compiled regex. */
+    @Volatile
+    internal var regexResolved: Boolean = false
+
     fun canonicalKey(): String {
         return "$isException|$pattern|$party|$typesMask|$domains|$toDomains|$denyAllowDomains"
+    }
+}
+
+/**
+ * Memory-lean copy of a list: shared empty list, singleton list, or a trimmed ArrayList. About 130k
+ * rules and their index buckets are mostly empty or single-element; a default ArrayList allocates a
+ * 10-slot array on its first add (issue #4: first-launch OutOfMemoryError on small heaps).
+ */
+internal fun <T> List<T>.compact(): List<T> = when (size) {
+    0 -> emptyList()
+    1 -> java.util.Collections.singletonList(this[0])
+    else -> if (this is ArrayList<T>) this.also { it.trimToSize() } else this
+}
+
+/** Appends [value] to the list at [key], starting as a singleton list and growing only when needed. */
+internal fun <K, V> HashMap<K, List<V>>.addCompact(key: K, value: V) {
+    when (val cur = this[key]) {
+        null -> this[key] = java.util.Collections.singletonList(value)
+        is ArrayList<V> -> cur.add(value)
+        else -> this[key] = ArrayList<V>(cur.size + 2).apply { addAll(cur); add(value) }
     }
 }
 

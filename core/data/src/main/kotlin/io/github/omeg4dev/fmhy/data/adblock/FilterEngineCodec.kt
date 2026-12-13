@@ -126,7 +126,8 @@ internal object FilterEngineCodec {
             val pureHost = readNullableString(dis)
             val isRegex = dis.readBoolean()
             val regexPattern = readNullableString(dis)
-            val pattern = readString(dis)
+            // Plain rules ("||host^") have pattern == rawRule: share one instance instead of two.
+            val pattern = readString(dis).let { if (it == rawRule) rawRule else it }
             val token = readNullableString(dis)
 
             val rule = NetworkRule(
@@ -135,7 +136,6 @@ internal object FilterEngineCodec {
                 domains, toDomains, denyAllowDomains, isPureHost, pureHost,
                 isRegex, regexPattern, pattern, token
             )
-            FilterEngine.compileRuleRegex(rule)
             allNetworkRules.add(rule)
         }
 
@@ -222,6 +222,8 @@ internal object FilterEngineCodec {
 
     private fun readStringList(dis: DataInputStream): List<String> {
         val size = dis.readInt()
+        if (size == 0) return emptyList()
+        if (size == 1) return java.util.Collections.singletonList(readString(dis))
         val list = ArrayList<String>(size)
         for (i in 0 until size) {
             list.add(readString(dis))

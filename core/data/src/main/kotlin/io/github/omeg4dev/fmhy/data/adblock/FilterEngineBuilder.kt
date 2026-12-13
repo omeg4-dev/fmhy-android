@@ -1,14 +1,14 @@
 package io.github.omeg4dev.fmhy.data.adblock
 
 class FilterEngineBuilder {
-    internal val rawNetworkRules = ArrayList<RawNetworkRule>()
+    internal val rawNetworkRules = ArrayList<NetworkRule>()
     internal val badfilteredKeys = HashSet<String>()
     private val ignoredCounts = HashMap<String, Int>()
 
     internal val domainCosmeticRules = ArrayList<CosmeticRule>()
     internal val domainCosmeticExceptions = ArrayList<CosmeticRule>()
-    internal val genericByClass = HashMap<String, MutableList<String>>()
-    internal val genericById = HashMap<String, MutableList<String>>()
+    internal val genericByClass = HashMap<String, List<String>>()
+    internal val genericById = HashMap<String, List<String>>()
     internal val lowlyGenericSelectors = ArrayList<String>()
     internal val genericExceptions = HashSet<String>()
 
@@ -21,11 +21,6 @@ class FilterEngineBuilder {
     internal val pageSpecifichide = HashSet<String>()
 
     internal var nextRuleId = 1
-
-    internal data class RawNetworkRule(
-        val rule: NetworkRule,
-        val isBadFilter: Boolean
-    )
 
     fun addList(listId: String, text: String) {
         parseText(listId, text)
@@ -50,7 +45,7 @@ class FilterEngineBuilder {
 
             // 1. Hosts file line
             if (trimmed.startsWith("0.0.0.0 ") || trimmed.startsWith("127.0.0.1 ")) {
-                val parts = trimmed.split(Regex("\\s+"))
+                val parts = trimmed.split(WHITESPACE)
                 val host = parts.getOrNull(1)?.trim() ?: continue
                 if (host.equals("localhost", ignoreCase = true) ||
                     host == "0.0.0.0" || host == "127.0.0.1" ||
@@ -118,12 +113,13 @@ class FilterEngineBuilder {
 
     fun build(): FilterEngine {
         val filteredNetworkRules = ArrayList<NetworkRule>(rawNetworkRules.size)
-        for (raw in rawNetworkRules) {
-            if (raw.isBadFilter) continue
-            if (raw.rule.canonicalKey() in badfilteredKeys) continue
-            FilterEngine.compileRuleRegex(raw.rule)
-            filteredNetworkRules.add(raw.rule)
+        val checkBadfilter = badfilteredKeys.isNotEmpty()
+        for (rule in rawNetworkRules) {
+            if (checkBadfilter && rule.canonicalKey() in badfilteredKeys) continue
+            filteredNetworkRules.add(rule)
         }
+        rawNetworkRules.clear()
+        rawNetworkRules.trimToSize()
 
         val cosmeticCount = domainCosmeticRules.size + genericByClass.values.sumOf { it.size } +
                 genericById.values.sumOf { it.size } + lowlyGenericSelectors.size
@@ -152,5 +148,9 @@ class FilterEngineBuilder {
             scriptletRules,
             scriptletExceptions
         )
+    }
+
+    private companion object {
+        val WHITESPACE = Regex("\\s+")
     }
 }

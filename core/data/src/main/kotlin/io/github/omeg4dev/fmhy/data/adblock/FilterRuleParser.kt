@@ -49,7 +49,7 @@ internal fun FilterEngineBuilder.addPureHostRule(pattern: String, blocksDocument
         pattern = pattern,
         token = null
     )
-    rawNetworkRules.add(FilterEngineBuilder.RawNetworkRule(rule, isBadFilter = false))
+    rawNetworkRules.add(rule)
 }
 
 internal fun FilterEngineBuilder.parseScriptlet(line: String) {
@@ -148,9 +148,9 @@ internal fun FilterEngineBuilder.parseCosmetic(line: String) {
     } else {
         val domains = domainPart.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         if (isException) {
-            domainCosmeticExceptions.add(CosmeticRule(domains, selector))
+            domainCosmeticExceptions.add(CosmeticRule(domains.compact(), selector))
         } else {
-            domainCosmeticRules.add(CosmeticRule(domains, selector))
+            domainCosmeticRules.add(CosmeticRule(domains.compact(), selector))
         }
     }
 }
@@ -161,13 +161,13 @@ internal fun FilterEngineBuilder.addGenericSelector(selector: String) {
     if (firstChar == '.') {
         val token = extractCssToken(s.substring(1))
         if (token.isNotEmpty()) {
-            genericByClass.computeIfAbsent(token) { ArrayList() }.add(selector)
+            genericByClass.addCompact(token, selector)
             return
         }
     } else if (firstChar == '#') {
         val token = extractCssToken(s.substring(1))
         if (token.isNotEmpty()) {
-            genericById.computeIfAbsent(token) { ArrayList() }.add(selector)
+            genericById.addCompact(token, selector)
             return
         }
     }
@@ -417,9 +417,9 @@ internal fun FilterEngineBuilder.parseNetworkRule(line: String, isFmhyList: Bool
         isRedirectRule = isRedirectRule,
         blocksDocument = blocksDocument,
         caseSensitive = caseSensitive,
-        domains = domains,
-        toDomains = toDomains,
-        denyAllowDomains = denyAllowDomains,
+        domains = domains.compact(),
+        toDomains = toDomains.compact(),
+        denyAllowDomains = denyAllowDomains.compact(),
         isPureHost = isPureHost,
         pureHost = pureHost,
         isRegex = isRegex,
@@ -431,7 +431,7 @@ internal fun FilterEngineBuilder.parseNetworkRule(line: String, isFmhyList: Bool
     if (isBadFilter) {
         badfilteredKeys.add(rule.canonicalKey())
     } else {
-        rawNetworkRules.add(FilterEngineBuilder.RawNetworkRule(rule, isBadFilter = false))
+        rawNetworkRules.add(rule)
     }
 }
 

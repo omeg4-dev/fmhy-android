@@ -319,7 +319,7 @@ class FilterEngine internal constructor(
     private fun matchesPattern(rule: NetworkRule, url: String): Boolean {
         if (rule.pattern == "*" || rule.pattern.isEmpty()) return true
 
-        val regex = rule.compiledRegex
+        val regex = ruleRegex(rule)
         if (regex != null) {
             return regex.containsMatchIn(url)
         }
@@ -341,6 +341,22 @@ class FilterEngine internal constructor(
 
     companion object {
         fun readFrom(input: InputStream): FilterEngine = FilterEngineCodec.read(input)
+
+        private val NEVER_MATCHES = Regex("(?!)")
+
+        /** The rule's regex, compiled on first use; null when the rule matches by plain text. */
+        internal fun ruleRegex(rule: NetworkRule): Regex? {
+            if (!rule.regexResolved) {
+                try {
+                    compileRuleRegex(rule)
+                } catch (_: IllegalArgumentException) {
+                    // An eager compile used to fail the whole engine build; now only this rule is inert.
+                    rule.compiledRegex = NEVER_MATCHES
+                }
+                rule.regexResolved = true
+            }
+            return rule.compiledRegex
+        }
 
         internal fun compileRuleRegex(rule: NetworkRule) {
             if (rule.isPureHost) return
@@ -437,27 +453,27 @@ class FilterEngine internal constructor(
             scriptletRules: List<ScriptletRule>,
             scriptletExceptions: List<ScriptletException>
         ): FilterEngine {
-            val pureHostBlockRules = HashMap<String, MutableList<NetworkRule>>()
-            val pureHostAllowRules = HashMap<String, MutableList<NetworkRule>>()
-            val tokenIndex = HashMap<String, MutableList<NetworkRule>>()
+            val pureHostBlockRules = HashMap<String, List<NetworkRule>>()
+            val pureHostAllowRules = HashMap<String, List<NetworkRule>>()
+            val tokenIndex = HashMap<String, List<NetworkRule>>()
             val fallbackGlobalRules = ArrayList<NetworkRule>()
-            val fallbackByDomain = HashMap<String, MutableList<NetworkRule>>()
+            val fallbackByDomain = HashMap<String, List<NetworkRule>>()
 
             for (rule in allNetworkRules) {
                 if (rule.isPureHost) {
                     val host = rule.pureHost ?: continue
                     val targetMap = if (rule.isException) pureHostAllowRules else pureHostBlockRules
-                    targetMap.computeIfAbsent(host) { ArrayList() }.add(rule)
+                    targetMap.addCompact(host, rule)
                 } else {
                     val tok = rule.token
                     if (tok != null) {
-                        tokenIndex.computeIfAbsent(tok) { ArrayList() }.add(rule)
+                        tokenIndex.addCompact(tok, rule)
                     } else {
                         // Fallback rule: check if it is restricted by source domains
                         val positiveDomains = rule.domains.filter { !it.startsWith("~") }
                         if (positiveDomains.isNotEmpty()) {
                             for (d in positiveDomains) {
-                                fallbackByDomain.computeIfAbsent(d.lowercase()) { ArrayList() }.add(rule)
+                                fallbackByDomain.addCompact(d.lowercase(), rule)
                             }
                         } else {
                             fallbackGlobalRules.add(rule)

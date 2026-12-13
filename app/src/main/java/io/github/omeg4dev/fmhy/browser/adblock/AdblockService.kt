@@ -43,6 +43,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @OptIn(FlowPreview::class)
 class AdblockService(
@@ -53,6 +55,9 @@ class AdblockService(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val networkMonitor: NetworkMonitor? = null,
+    /** Held while the engine is built, shared with the wiki sync so the two biggest memory users
+     *  never overlap (issue #4: first-launch OutOfMemoryError on small heaps). */
+    private val heavyWorkLock: Mutex? = null,
 ) {
     private val engineRef = AtomicReference<FilterEngine?>(null)
     val currentEngine: FilterEngine? get() = engineRef.get()
@@ -184,9 +189,12 @@ class AdblockService(
             val prefs = settingsRepository.blockingPrefs.first()
             var newEngine: FilterEngine
             val time = measureTimeMillis {
-                newEngine = updater.update(prefs.enabledLists, prefs.customRules, force) { p ->
-                    _status.value = _status.value.copy(step = p)
+                val run = suspend {
+                    updater.update(prefs.enabledLists, prefs.customRules, force) { p ->
+                        _status.value = _status.value.copy(step = p)
+                    }
                 }
+                newEngine = heavyWorkLock?.withLock { run() } ?: run()
             }
             engineRef.set(newEngine)
             val states = updater.states()
@@ -245,9 +253,12 @@ class AdblockService(
         try {
             var newEngine: FilterEngine
             val time = measureTimeMillis {
-                newEngine = updater.rebuild(enabledLists, customRules) { p ->
-                    _status.value = _status.value.copy(step = p)
+                val run = suspend {
+                    updater.rebuild(enabledLists, customRules) { p ->
+                        _status.value = _status.value.copy(step = p)
+                    }
                 }
+                newEngine = heavyWorkLock?.withLock { run() } ?: run()
             }
             engineRef.set(newEngine)
             val states = updater.states()

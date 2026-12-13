@@ -235,6 +235,7 @@ class DefaultAppContainer(
             scriptletLibrary = scriptletLibrary,
             coroutineScope = appScope,
             networkMonitor = networkMonitor,
+            heavyWorkLock = syncMutex,
         )
     }
 
@@ -611,6 +612,8 @@ class DefaultAppContainer(
         )
     }
 
+    // Also held by the adblock engine build: wiki sync and engine build each peak at tens of MB of
+    // heap, and on a first launch they used to run at the same time (issue #4).
     private val syncMutex = Mutex()
 
     override suspend fun sync(force: Boolean): SyncResult {
