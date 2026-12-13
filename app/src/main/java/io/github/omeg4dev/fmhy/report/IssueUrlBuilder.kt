@@ -7,9 +7,18 @@ object IssueUrlBuilder {
     private const val TRUNCATION_SUFFIX = "\n\n(report shortened - the full text was copied)"
 
     fun buildTitle(draft: ReportDraft): String {
-        if (draft.crash != null) {
-            val simpleName = draft.crash.exceptionClass.substringAfterLast('.')
-            return "[Crash] $simpleName"
+        val crash = draft.crash
+        if (crash != null) {
+            return when (crash.kind) {
+                CrashKind.CRASH -> {
+                    val simpleName = crash.exceptionClass.substringAfterLast('.')
+                    "[Crash] $simpleName"
+                }
+                CrashKind.ANR -> "[ANR] App not responding"
+                CrashKind.NATIVE -> "[Crash] Native crash"
+                CrashKind.LOW_MEMORY -> "[Killed] Low memory"
+                CrashKind.OTHER_EXIT -> "[Killed] ${crash.exceptionClass}"
+            }
         }
         val singleLine = draft.whatWentWrong.replace('\r', ' ').replace('\n', ' ').trim()
         val desc = if (singleLine.isBlank()) "(not described)" else singleLine.take(60)

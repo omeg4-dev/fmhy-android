@@ -1,18 +1,25 @@
 package io.github.omeg4dev.fmhy
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import io.github.omeg4dev.fmhy.browser.BrowserActivity
 import io.github.omeg4dev.fmhy.browser.download.DownloadService
 import io.github.omeg4dev.fmhy.data.AppIcon
 import io.github.omeg4dev.fmhy.di.AppContainer
 import io.github.omeg4dev.fmhy.di.DefaultAppContainer
+import io.github.omeg4dev.fmhy.report.Breadcrumbs
+import io.github.omeg4dev.fmhy.report.CrashCapture
+import io.github.omeg4dev.fmhy.report.ExitReasons
 import io.github.omeg4dev.fmhy.shortcuts.AppIconSwitcher
 import io.github.omeg4dev.fmhy.theme.ChristmasSeason
 import io.github.omeg4dev.fmhy.work.NetworkPolicy
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -32,7 +39,9 @@ class FmhyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Breadcrumbs.add("start")
 
+        val staticEnv = CrashCapture.buildStaticEnv(this)
         val crashFile = java.io.File(filesDir, "crash_report.json")
         val crashPrefs = getSharedPreferences("fmhy_crash", android.content.Context.MODE_PRIVATE)
         val store = io.github.omeg4dev.fmhy.report.CrashReportStore(
@@ -42,14 +51,44 @@ class FmhyApp : Application() {
         crashReportStore = store
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            runCatching { store.save(io.github.omeg4dev.fmhy.report.CrashDetails.from(e)) }
+            runCatching {
+                CrashCapture.capture(this@FmhyApp, staticEnv, t, e)?.let(store::save)
+            }
             previousHandler?.uncaughtException(t, e)
         }
+
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) {
+                when (activity) {
+                    is MainActivity -> Breadcrumbs.onMainActivityResumed()
+                    is BrowserActivity -> {
+                        Breadcrumbs.add("activity Browser")
+                        Breadcrumbs.screen = "Browser"
+                    }
+                    is CheckLinkActivity -> {
+                        Breadcrumbs.add("activity CheckLink")
+                        Breadcrumbs.screen = "CheckLink"
+                    }
+                    else -> {
+                        Breadcrumbs.add("activity Other")
+                        Breadcrumbs.screen = "Other"
+                    }
+                }
+            }
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
 
         DebugStrictMode.applyIfRequested()
 
         container = DefaultAppContainer(this, store)
         container.initialize()
+
+        launchExitReasonsScan(crashPrefs, store, staticEnv)
 
         ProcessLifecycleOwner.get().lifecycleScope.launch {
             try {
@@ -161,6 +200,7 @@ class FmhyApp : Application() {
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
+                Breadcrumbs.add("foreground")
                 container.visitTracker.onStart()
                 DownloadService.clearFinished(this@FmhyApp)
                 container.fmhyXSync?.onForeground()
@@ -168,10 +208,33 @@ class FmhyApp : Application() {
             }
 
             override fun onStop(owner: LifecycleOwner) {
+                Breadcrumbs.add("background")
                 container.visitTracker.onStop()
                 applyPendingIcon()
             }
         })
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        Breadcrumbs.add("trim memory " + level)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        Breadcrumbs.add("low memory")
+    }
+
+    @Suppress("InjectDispatcher")
+    private fun launchExitReasonsScan(
+        crashPrefs: android.content.SharedPreferences,
+        store: io.github.omeg4dev.fmhy.report.CrashReportStore,
+        staticEnv: io.github.omeg4dev.fmhy.report.StaticCrashEnv?,
+    ) {
+        ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
+            container.isInitialized.first { it }
+            ExitReasons.checkAndRecord(this@FmhyApp, crashPrefs, store, staticEnv)
+        }
     }
 
     private fun applyPendingIcon() {

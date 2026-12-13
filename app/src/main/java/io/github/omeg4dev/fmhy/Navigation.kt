@@ -110,6 +110,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.omeg4dev.fmhy.data.HomePrefs
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
@@ -128,6 +129,7 @@ import io.github.omeg4dev.fmhy.nav.LocalAppNav
 import io.github.omeg4dev.fmhy.nav.LocalAppNavOrNull
 import io.github.omeg4dev.fmhy.nav.LocalBottomBarPadding
 import io.github.omeg4dev.fmhy.nav.Tab
+import io.github.omeg4dev.fmhy.report.Breadcrumbs
 import io.github.omeg4dev.fmhy.ui.common.BookmarksState
 import io.github.omeg4dev.fmhy.ui.common.LocalDatasetStore
 import io.github.omeg4dev.fmhy.ui.common.LocalUserStore
@@ -478,8 +480,13 @@ fun MainNavigation(intentFlow: SharedFlow<Intent>? = null) {
         }
     }
     val currentTopKey = nav.currentStack.lastOrNull()
+    val currentScreenLabel = screenLabelFor(currentTopKey)
     LaunchedEffect(nav.current, currentTopKey) {
         isBarVisible = true
+    }
+    LaunchedEffect(currentScreenLabel) {
+        Breadcrumbs.setMainScreen(currentScreenLabel)
+        Breadcrumbs.add("screen " + currentScreenLabel)
     }
 
     val nestedScrollConnection = remember {
@@ -1088,4 +1095,22 @@ private suspend fun navigateToEntry(store: DatasetStore, nav: AppNavState, entry
     }.getOrNull()
     nav.select(Tab.BROWSE)
     nav.push(SectionNavKey(entry.sectionId, anchor = anchor, focusEntryId = entry.id))
+}
+
+private fun screenLabelFor(key: NavKey?): String = when (key) {
+    is HomeNavKey -> "Home"
+    is SectionNavKey -> "Section"
+    is CategoryNavKey -> "Category"
+    is SearchNavKey -> "Search"
+    is SettingsNavKey -> "Settings"
+    is SettingsPageNavKey -> "SettingsPage"
+    is SavedNavKey -> "Saved"
+    is WhatsNewNavKey -> "WhatsNew"
+    is LegendNavKey -> "Legend"
+    is CheckLinkNavKey -> "CheckLink"
+    is SiteSettingsNavKey -> "SiteSettings"
+    is ReaderNavKey -> "Reader"
+    is PostsNavKey -> "Posts"
+    is FollowingNavKey -> "Following"
+    else -> "Other"
 }

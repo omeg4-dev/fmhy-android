@@ -172,9 +172,10 @@ fun HomeScreen(
     val protectionPrefs by container.settingsRepository.protectionPrefs.collectAsStateWithLifecycle(initialValue = ProtectionPrefs())
     var pendingCrash by remember { mutableStateOf(container.crashReportStore.peek()) }
     val reportRequest by container.reportRequest.collectAsStateWithLifecycle()
-    LaunchedEffect(reportRequest) {
-        if (reportRequest == null && pendingCrash != null && container.crashReportStore.peek() == null) {
-            pendingCrash = null
+    val crashUpdates by container.crashReportStore.updates.collectAsStateWithLifecycle()
+    LaunchedEffect(reportRequest, crashUpdates) {
+        if (reportRequest == null) {
+            pendingCrash = container.crashReportStore.peek()
         }
     }
 

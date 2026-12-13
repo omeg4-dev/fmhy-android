@@ -8,6 +8,7 @@ import io.github.omeg4dev.fmhy.browser.BlockedRequest
 import io.github.omeg4dev.fmhy.browser.RescueDecision
 import io.github.omeg4dev.fmhy.data.BlockingPrefs
 import io.github.omeg4dev.fmhy.data.SettingsRepository
+import io.github.omeg4dev.fmhy.report.Breadcrumbs
 import io.github.omeg4dev.fmhy.data.adblock.FilterEngine
 import io.github.omeg4dev.fmhy.data.adblock.FilterListCatalog
 import io.github.omeg4dev.fmhy.data.adblock.FilterListProgress
@@ -190,8 +191,13 @@ class AdblockService(
             var newEngine: FilterEngine
             val time = measureTimeMillis {
                 val run = suspend {
-                    updater.update(prefs.enabledLists, prefs.customRules, force) { p ->
-                        _status.value = _status.value.copy(step = p)
+                    Breadcrumbs.add("adblock build start")
+                    try {
+                        updater.update(prefs.enabledLists, prefs.customRules, force) { p ->
+                            _status.value = _status.value.copy(step = p)
+                        }
+                    } finally {
+                        Breadcrumbs.add("adblock build end")
                     }
                 }
                 newEngine = heavyWorkLock?.withLock { run() } ?: run()
@@ -254,8 +260,13 @@ class AdblockService(
             var newEngine: FilterEngine
             val time = measureTimeMillis {
                 val run = suspend {
-                    updater.rebuild(enabledLists, customRules) { p ->
-                        _status.value = _status.value.copy(step = p)
+                    Breadcrumbs.add("adblock build start")
+                    try {
+                        updater.rebuild(enabledLists, customRules) { p ->
+                            _status.value = _status.value.copy(step = p)
+                        }
+                    } finally {
+                        Breadcrumbs.add("adblock build end")
                     }
                 }
                 newEngine = heavyWorkLock?.withLock { run() } ?: run()

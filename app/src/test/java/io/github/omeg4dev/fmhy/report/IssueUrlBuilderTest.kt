@@ -151,45 +151,19 @@ class IssueUrlBuilderTest {
     }
 
     @Test
-    fun crashDetailsFromNeverContainsMessageAndOnlyAppPackageFrames() {
-        val secretMessage = "Confidential Token 12345: https://user:pass@secret.com"
-        val rootCause = IllegalArgumentException(secretMessage)
-        val intermediate = RuntimeException("Wrapper exception with more secrets", rootCause)
-
-        // Inject stack trace elements
-        val appTrace = StackTraceElement("io.github.omeg4dev.fmhy.MainActivity", "onCreate", "MainActivity.kt", 42)
-        val appTrace2 = StackTraceElement("io.github.omeg4dev.fmhy.report.CrashReportStore", "save", "CrashReportStore.kt", 15)
-        val thirdPartyTrace = StackTraceElement("android.app.Activity", "performCreate", "Activity.java", 100)
-        val thirdPartyTrace2 = StackTraceElement("okhttp3.OkHttpClient", "newCall", "OkHttpClient.kt", 50)
-
-        rootCause.stackTrace = arrayOf(thirdPartyTrace, appTrace, thirdPartyTrace2, appTrace2)
-
-        val crashDetails = CrashDetails.from(intermediate, appPackage = "io.github.omeg4dev.fmhy")
-
-        assertEquals("Root cause class must be captured", "java.lang.IllegalArgumentException", crashDetails.exceptionClass)
-        assertFalse("Crash details must never contain exception message", crashDetails.toString().contains(secretMessage))
-        assertFalse("Crash details must never contain wrapper message", crashDetails.toString().contains("Wrapper exception"))
-
-        // Only app-package frames
-        assertEquals(2, crashDetails.frames.size)
-        assertEquals("MainActivity.onCreate(MainActivity.kt:42)", crashDetails.frames[0])
-        assertEquals("CrashReportStore.save(CrashReportStore.kt:15)", crashDetails.frames[1])
-    }
-
-    @Test
     fun crashDetailsFallsBackToTopFramesWhenNoAppFrames() {
         // OutOfMemoryError thrown inside a library: no frame from the app package.
         val oom = OutOfMemoryError("Failed to allocate 4194320 bytes")
-        oom.stackTrace = Array(12) { i ->
+        oom.stackTrace = Array(15) { i ->
             StackTraceElement("okio.Buffer", "readByteArray$i", "Buffer.kt", 100 + i)
         }
 
         val crashDetails = CrashDetails.from(oom, appPackage = "io.github.omeg4dev.fmhy")
 
         assertEquals("java.lang.OutOfMemoryError", crashDetails.exceptionClass)
-        assertEquals(8, crashDetails.frames.size)
+        assertEquals("Failed to allocate 4194320 bytes", crashDetails.message)
+        assertEquals(12, crashDetails.frames.size)
         assertEquals("Buffer.readByteArray0(Buffer.kt:100)", crashDetails.frames[0])
-        assertFalse(crashDetails.toString().contains("Failed to allocate"))
     }
 
     @Test
@@ -203,6 +177,9 @@ class IssueUrlBuilderTest {
 
         val crashDetails = CrashDetails.from(e, appPackage = "io.github.omeg4dev.fmhy")
 
-        assertEquals(listOf("a.b(SourceFile:77)"), crashDetails.frames)
+        assertEquals(
+            listOf("ArrayList.add(ArrayList.java:1)", "a.b(SourceFile:77)"),
+            crashDetails.frames,
+        )
     }
 }

@@ -33,6 +33,7 @@ import io.github.omeg4dev.fmhy.data.fmhyx.SyncEntryResolver
 import io.github.omeg4dev.fmhy.data.user.UserStore
 import io.github.omeg4dev.fmhy.search.smart.SmartSearchManager
 import androidx.navigation3.runtime.NavKey
+import io.github.omeg4dev.fmhy.report.Breadcrumbs
 import io.github.omeg4dev.fmhy.report.CrashReportStore
 import io.github.omeg4dev.fmhy.report.ReportRequest
 import io.github.omeg4dev.fmhy.browser.BrowserHooks
@@ -624,6 +625,7 @@ class DefaultAppContainer(
     }
 
     private suspend fun runSync(force: Boolean): SyncResult {
+        Breadcrumbs.add("sync start")
         _isSyncBannerConsumed = false
         // force = true only comes from user actions (settings, pull to refresh, What's new).
         val userStarted = force
@@ -646,6 +648,13 @@ class DefaultAppContainer(
             activeSync = null
         }
         _syncStatus.value = SyncStatus.Finished(result)
+        val syncEndLabel = when (result) {
+            SyncResult.Skipped -> "sync end Skipped"
+            is SyncResult.UpToDate -> "sync end UpToDate"
+            is SyncResult.Updated -> "sync end Updated"
+            is SyncResult.Failed -> "sync end Failed"
+        }
+        Breadcrumbs.add(syncEndLabel)
 
         if (result !is SyncResult.Failed) {
             try {
@@ -758,12 +767,14 @@ class DefaultAppContainer(
         }
 
         if (datasetAssets.contains(SNAPSHOT_ASSET) && datasetAssets.contains(SNAPSHOT_STATE_ASSET)) {
+            Breadcrumbs.add("snapshot install")
             try {
                 assetManager.open("dataset/$SNAPSHOT_ASSET").use { gzStream ->
                     assetManager.open("dataset/$SNAPSHOT_STATE_ASSET").use { stateStream ->
                         fmhySync.installSnapshot(gzStream, stateStream)
                     }
                 }
+                Breadcrumbs.add("snapshot installed")
             } catch (e: Exception) {
                 Log.e("FmhySync", "Failed to install asset snapshot: ${e.message}", e)
             }
