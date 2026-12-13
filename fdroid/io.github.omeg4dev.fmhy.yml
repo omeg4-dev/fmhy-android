@@ -20,9 +20,9 @@ Binaries:
   https://github.com/omeg4-dev/fmhy-android/releases/download/v%v/fmhy-%v-fdroid.apk
 
 Builds:
-  - versionName: 1.5.1
-    versionCode: 25
-    commit: 9bc22fe68347bf22f31ad9d6c605b1578ce669a1
+  - versionName: 1.5.2
+    versionCode: 26
+    commit: e213309097ca5c6ee6608df516f140769740483b
     subdir: app
     gradle:
       - fdroid
@@ -31,5 +31,5 @@ AllowedAPKSigningKeys: 5e072450e4affca182c764dfdec8a01ed759027a4cfe9f9ccb1d53aec
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.5.1
-CurrentVersionCode: 25
+CurrentVersion: 1.5.2
+CurrentVersionCode: 26
