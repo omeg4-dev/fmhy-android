@@ -22,6 +22,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,20 +85,27 @@ internal fun BrowserScreenScope.BrowserScreenPage(boxScope: BoxScope) {
 
                     val pullRefreshState = rememberPullToRefreshState()
 
-                    LaunchedEffect(currentTab.isLoading) {
-                        if (!currentTab.isLoading) {
+                    val spinner = remember(currentTab.id) { PullSpinnerState() }
+                    var pulls by remember(currentTab.id) { mutableIntStateOf(0) }
+                    val reloadFromPull = {
+                        pulls++
+                        tabManager.reloadTab(currentTab.id)
+                    }
+
+                    LaunchedEffect(currentTab.id, currentTab.isLoading, currentTab.pageVisible, pulls) {
+                        spinner.run(currentTab.isLoading, currentTab.pageVisible, pulls) {
                             pullRefreshState.animateToHidden()
                         }
                     }
 
                     PullToRefreshBox(
-                        isRefreshing = currentTab.isLoading,
-                        onRefresh = { tabManager.reloadTab(currentTab.id) },
+                        isRefreshing = spinner.spinning,
+                        onRefresh = reloadFromPull,
                         state = pullRefreshState,
                         indicator = {
                             PullToRefreshDefaults.Indicator(
                                 state = pullRefreshState,
-                                isRefreshing = currentTab.isLoading,
+                                isRefreshing = spinner.spinning,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .padding(top = 16.dp),
@@ -259,7 +269,7 @@ internal fun BrowserScreenScope.BrowserScreenPage(boxScope: BoxScope) {
                                             if (isPulling) {
                                                 isPulling = false
                                                 if (pullRefreshState.distanceFraction >= 1f) {
-                                                    tabManager.reloadTab(currentTab.id)
+                                                    reloadFromPull()
                                                 }
                                                 scope.launch {
                                                     if (pullRefreshState.distanceFraction >= 1f) {

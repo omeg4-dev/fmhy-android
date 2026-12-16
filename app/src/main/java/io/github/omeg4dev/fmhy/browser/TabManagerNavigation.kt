@@ -104,6 +104,7 @@ fun TabManager.loadNoVpnPage(record: TabRecord) {
 
 fun TabManager.reloadTab(tabId: Long) {
     val record = getTabRecord(tabId) ?: return
+    record.pageVisible = false
     if (record.crashed || record.webView == null) {
         record.crashed = false
         record.savedState = null

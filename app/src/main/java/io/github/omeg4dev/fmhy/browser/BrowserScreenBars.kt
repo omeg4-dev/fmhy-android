@@ -301,32 +301,17 @@ internal fun BrowserScreenScope.BrowserScreenBars(boxScope: BoxScope) {
                 }
 
                 // Zoom level pill indicator
-                var showZoomPill by remember { mutableStateOf(false) }
-                var lastSeenTabId by remember { mutableStateOf<Long?>(null) }
-                var lastSeenZoomLevel by remember { mutableStateOf(1f) }
+                val zoomPill = remember { ZoomPillState() }
 
                 val currentTabId = currentTab?.id
                 val currentZoomLevel = currentTab?.zoomLevel ?: 1f
 
                 LaunchedEffect(currentTabId, currentZoomLevel) {
-                    if (currentTabId == null) {
-                        showZoomPill = false
-                        return@LaunchedEffect
-                    }
-                    if (currentTabId != lastSeenTabId) {
-                        lastSeenTabId = currentTabId
-                        lastSeenZoomLevel = currentZoomLevel
-                        showZoomPill = false
-                    } else if (kotlin.math.abs(currentZoomLevel - lastSeenZoomLevel) > 0.005f) {
-                        lastSeenZoomLevel = currentZoomLevel
-                        showZoomPill = true
-                        delay(1500L)
-                        showZoomPill = false
-                    }
+                    zoomPill.onZoom(currentTabId, currentZoomLevel)
                 }
 
                 AnimatedVisibility(
-                    visible = showZoomPill && currentTab != null && !isBlankTab && customView == null,
+                    visible = zoomPill.visible && currentTab != null && !isBlankTab && customView == null,
                     enter = fadeIn(Motion.enter()),
                     exit = fadeOut(Motion.exit()),
                     modifier = Modifier
@@ -345,7 +330,7 @@ internal fun BrowserScreenScope.BrowserScreenBars(boxScope: BoxScope) {
                         shadowElevation = 3.dp,
                         modifier = Modifier
                             .clickable {
-                                showZoomPill = false
+                                zoomPill.hide()
                                 val record = tabManager.getTabRecord(tab.id)
                                 val wb = record?.webView
                                 if (record != null && wb != null && record.zoomLevel != 1f) {

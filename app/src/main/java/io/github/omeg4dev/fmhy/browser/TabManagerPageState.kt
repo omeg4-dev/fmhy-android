@@ -35,6 +35,7 @@ fun TabManager.updateTabFavicon(tabId: Long, favicon: Bitmap?) {
 
 fun TabManager.updateTabProgress(tabId: Long, isLoading: Boolean, progress: Float) {
     val record = getTabRecord(tabId) ?: return
+    if (isLoading && !record.isLoading) record.pageVisible = false
     record.isLoading = isLoading
     record.progress = progress
     updateTabsFlow()

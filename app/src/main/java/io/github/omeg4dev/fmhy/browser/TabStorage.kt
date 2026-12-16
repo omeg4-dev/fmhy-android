@@ -22,6 +22,8 @@ class TabRecord(
     var canGoForward: Boolean = false,
     var isLoading: Boolean = false,
     var progress: Float = 0f,
+    /** The current load has painted its document; the load itself may still run. */
+    var pageVisible: Boolean = false,
     var desktopSite: Boolean = false,
     var zoomLevel: Float = 1f,
     var zoomBaseScale: Float = 0f,
@@ -102,6 +104,7 @@ class TabRecord(
         canGoForward = canGoForward,
         isLoading = isLoading,
         progress = progress,
+        pageVisible = pageVisible,
         desktopSite = desktopSite,
         zoomLevel = zoomLevel,
         darkPage = darkPage,

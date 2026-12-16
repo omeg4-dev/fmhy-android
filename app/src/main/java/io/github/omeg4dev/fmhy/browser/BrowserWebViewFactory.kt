@@ -202,6 +202,7 @@ class BrowserWebViewFactory(
                     record.zoomBaseScale = 0f
                 }
                 record.hasStartedFirstLoad = true
+                record.pageVisible = false
                 // Only the displayed page's icon: drop the old one now, the new one comes with the page.
                 record.favicon = null
                 record.showsBlockPage = RescueDecision.sameAddress(record.blockedMainFrameUrl, url)
@@ -278,6 +279,8 @@ class BrowserWebViewFactory(
 
             override fun onPageCommitVisible(view: WebView, url: String) {
                 super.onPageCommitVisible(view, url)
+                record.pageVisible = true
+                tabManager.notifyTabChanged(record.id)
                 if (record.zoomLevel == 1f || record.zoomBaseScale <= 0f) {
                     @Suppress("DEPRECATION")
                     val s = view.scale
