@@ -289,6 +289,10 @@ class BrowserWebViewFactory(
                 (browserHooks as? DefaultBrowserHooks)?.onPageCommitVisible(record, url)
             }
 
+            // A pinch reports every step; rebuilding the tab list each time made the whole screen recompose
+            // mid-gesture (PERF-03). Only the pill follows the steps (liveZoom); the list updates once it settles.
+            private val zoomSettled = Runnable { tabManager.notifyTabChanged(record.id) }
+
             override fun onScaleChanged(view: WebView, oldScale: Float, newScale: Float) {
                 super.onScaleChanged(view, oldScale, newScale)
                 if (record.isProgrammaticZoom) return
@@ -298,39 +302,10 @@ class BrowserWebViewFactory(
                 val baseScale = if (record.zoomBaseScale > 0f) record.zoomBaseScale else 1f
                 val level = newScale / baseScale
                 record.zoomLevel = ZoomLogic.clamp(level)
-                tabManager.notifyTabChanged(record.id)
-
-                if (ZoomMath.isZoomOutBelowNormal(level) || ZoomMath.isZoomInAboveMax(level)) {
-                    val softTarget = ZoomLogic.softLimit(level)
-                    val target = ZoomLogic.clamp(softTarget)
-                    val steps = 4
-                    val totalFactor = target / level
-                    val factorPerStep = ZoomMath.stepFactor(totalFactor, steps)
-                    record.isProgrammaticZoom = true
-                    var step = 0
-                    val settleRunnable = object : Runnable {
-                        override fun run() {
-                            if (record.webView !== view) {
-                                record.isProgrammaticZoom = false
-                                return
-                            }
-                            if (step < steps) {
-                                view.zoomBy(factorPerStep)
-                                step++
-                                if (step < steps) {
-                                    view.postDelayed(this, 30L)
-                                } else {
-                                    record.isProgrammaticZoom = false
-                                    record.zoomLevel = target
-                                    tabManager.notifyTabChanged(record.id)
-                                }
-                            } else {
-                                record.isProgrammaticZoom = false
-                            }
-                        }
-                    }
-                    view.post(settleRunnable)
-                }
+                tabManager.publishLiveZoom(record.id, record.zoomLevel)
+                view.removeCallbacks(zoomSettled)
+                view.postDelayed(zoomSettled, ZOOM_SETTLED_MS)
+                settleZoomIfOutOfRange(view, record, level) { tabManager.notifyTabChanged(record.id) }
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -702,6 +677,9 @@ class BrowserWebViewFactory(
             WebView.HitTestResult.IMAGE_TYPE -> HitKind.IMAGE
             else -> HitKind.OTHER
         }
+
+        /** Quiet time after the last pinch step before the tab list takes the new zoom level. */
+        private const val ZOOM_SETTLED_MS = 150L
 
         const val FORCE_ZOOM_SCRIPT: String = """
             (function() {

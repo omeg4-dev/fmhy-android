@@ -199,6 +199,9 @@ internal fun BrowserScreenScope.BrowserScreenPage(boxScope: BoxScope) {
 
                                 webView.setOnTouchListener { _, event ->
                                     gestureDetector.onTouchEvent(event)
+                                    tabManager.getTabRecord(currentTab.id)?.let { record ->
+                                        trackPinchFingers(webView, record, event) { tabManager.notifyTabChanged(record.id) }
+                                    }
                                     if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.pointerCount >= 2) {
                                         barTracker.setMultiTouch(true)
                                     }

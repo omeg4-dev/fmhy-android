@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -301,19 +302,10 @@ internal fun BrowserScreenScope.BrowserScreenBars(boxScope: BoxScope) {
                 }
 
                 // Zoom level pill indicator
-                val zoomPill = remember { ZoomPillState() }
-
-                val currentTabId = currentTab?.id
-                val currentZoomLevel = currentTab?.zoomLevel ?: 1f
-
-                LaunchedEffect(currentTabId, currentZoomLevel) {
-                    zoomPill.onZoom(currentTabId, currentZoomLevel)
-                }
-
-                AnimatedVisibility(
-                    visible = zoomPill.visible && currentTab != null && !isBlankTab && customView == null,
-                    enter = fadeIn(Motion.enter()),
-                    exit = fadeOut(Motion.exit()),
+                ZoomPill(
+                    tabManager = tabManager,
+                    tab = currentTab,
+                    allowed = currentTab != null && !isBlankTab && customView == null,
                     modifier = Modifier
                         .align(if (isTopBar) Alignment.TopCenter else Alignment.BottomCenter)
                         .padding(
@@ -321,38 +313,7 @@ internal fun BrowserScreenScope.BrowserScreenBars(boxScope: BoxScope) {
                             bottom = if (isTopBar) 0.dp else barHeightDp + 72.dp,
                         )
                         .zIndex(4f),
-                ) {
-                    val tab = currentTab ?: return@AnimatedVisibility
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        tonalElevation = 3.dp,
-                        shadowElevation = 3.dp,
-                        modifier = Modifier
-                            .clickable {
-                                zoomPill.hide()
-                                val record = tabManager.getTabRecord(tab.id)
-                                val wb = record?.webView
-                                if (record != null && wb != null && record.zoomLevel != 1f) {
-                                    animateZoom(
-                                        webView = wb,
-                                        record = record,
-                                        targetLevel = 1.0f,
-                                        onFinish = {
-                                            tabManager.notifyTabChanged(tab.id)
-                                        }
-                                    )
-                                }
-                            },
-                    ) {
-                        Text(
-                            text = ZoomLogic.label(tab.zoomLevel),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
-                }
+                )
 
                 // Unsafe / potentially unsafe interstitial
                 val interstitial = currentTab?.interstitialState
@@ -401,5 +362,59 @@ internal fun BrowserScreenScope.BrowserScreenBars(boxScope: BoxScope) {
                         modifier = Modifier.zIndex(7f),
                     )
                 }
+    }
+}
+
+/**
+ * Zoom % pill. Reads [TabManager.liveZoom] itself so a pinch recomposes only the pill, not the browser screen
+ * (PERF-03).
+ */
+@Composable
+private fun ZoomPill(tabManager: TabManager, tab: TabState?, allowed: Boolean, modifier: Modifier = Modifier) {
+    val zoomPill = remember { ZoomPillState() }
+    val live by tabManager.liveZoom.collectAsState()
+    val tabId = tab?.id
+    val level = live?.takeIf { it.tabId == tabId }?.level ?: tab?.zoomLevel ?: 1f
+
+    LaunchedEffect(tabId, level) {
+        zoomPill.onZoom(tabId, level)
+    }
+
+    AnimatedVisibility(
+        visible = zoomPill.visible && allowed,
+        enter = fadeIn(Motion.enter()),
+        exit = fadeOut(Motion.exit()),
+        modifier = modifier,
+    ) {
+        val id = tabId ?: return@AnimatedVisibility
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 3.dp,
+            shadowElevation = 3.dp,
+            modifier = Modifier
+                .clickable {
+                    zoomPill.hide()
+                    val record = tabManager.getTabRecord(id)
+                    val wb = record?.webView
+                    if (record != null && wb != null && record.zoomLevel != 1f) {
+                        animateZoom(
+                            webView = wb,
+                            record = record,
+                            targetLevel = 1.0f,
+                            onFinish = {
+                                tabManager.notifyTabChanged(id)
+                            }
+                        )
+                    }
+                },
+        ) {
+            Text(
+                text = ZoomLogic.label(level),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
     }
 }

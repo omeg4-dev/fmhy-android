@@ -76,6 +76,18 @@ class TabManager(
     private val _tabs = MutableStateFlow<List<TabState>>(emptyList())
     val tabs: StateFlow<List<TabState>> = _tabs.asStateFlow()
 
+    private val _liveZoom = MutableStateFlow<LiveZoom?>(null)
+
+    /**
+     * Zoom level while a pinch runs, ahead of [tabs]: a pinch must not rebuild the tab list every step (PERF-03),
+     * only the zoom pill reads this. Cleared by the next [tabs] emission, which then holds the same level.
+     */
+    val liveZoom: StateFlow<LiveZoom?> = _liveZoom.asStateFlow()
+
+    fun publishLiveZoom(tabId: Long, level: Float) {
+        _liveZoom.value = LiveZoom(tabId, level)
+    }
+
     internal val _browserTabCount = MutableStateFlow(0)
 
     /**
@@ -147,6 +159,7 @@ class TabManager(
                     records.map { it.toState() }
                 }
                 _tabs.value = list
+                _liveZoom.value = null
             }
         }
     )

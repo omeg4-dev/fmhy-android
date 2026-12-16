@@ -4,17 +4,14 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 object ZoomMath {
-    /** Returns the multiplicative factor to transition from [fromLevel] to [toLevel], clamping both. */
-    fun zoomFactor(fromLevel: Float, toLevel: Float): Float {
-        val from = ZoomLogic.clamp(fromLevel)
-        val to = ZoomLogic.clamp(toLevel)
-        return if (from > 0f) to / from else 1f
-    }
-
-    /** Multiplicative factor per step so that applying it [steps] times yields [totalFactor]. */
-    fun stepFactor(totalFactor: Float, steps: Int): Float {
-        if (steps <= 0 || totalFactor <= 0f) return 1f
-        return totalFactor.toDouble().pow(1.0 / steps).toFloat()
+    /**
+     * Zoom level at [fraction] (0..1) of an animation from [from] to [to]. Geometric, so every frame scales the
+     * page by the same ratio and zooming in and out feel equally fast.
+     */
+    fun levelAt(from: Float, to: Float, fraction: Float): Float {
+        if (from <= 0f || to <= 0f) return to
+        val f = fraction.coerceIn(0f, 1f)
+        return (from.toDouble() * (to.toDouble() / from).pow(f.toDouble())).toFloat()
     }
 
     /**

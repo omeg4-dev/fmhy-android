@@ -28,6 +28,10 @@ class TabRecord(
     var zoomLevel: Float = 1f,
     var zoomBaseScale: Float = 0f,
     var isProgrammaticZoom: Boolean = false,
+    /** Running zoom animation (main thread only). */
+    var zoomAnimator: android.animation.Animator? = null,
+    /** Two or more fingers are on the page; a pinch may be running (main thread only). */
+    var multiTouch: Boolean = false,
     var isBackForwardNavigation: Boolean = false,
     var darkPage: Boolean = false,
     var sitePrefs: SitePrefs? = null,

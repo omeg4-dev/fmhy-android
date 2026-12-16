@@ -1,7 +1,6 @@
 package io.github.omeg4dev.fmhy.browser
 
 import android.view.ViewGroup
-import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -210,59 +209,4 @@ fun BrowserScreen(
 
 internal fun barsLog(msg: String) {
     if (io.github.omeg4dev.fmhy.BuildConfig.DEBUG) android.util.Log.d("FmhyBars", msg)
-}
-
-internal fun animateZoom(
-    webView: WebView,
-    record: TabRecord,
-    targetLevel: Float,
-    tapX: Float? = null,
-    tapY: Float? = null,
-    steps: Int = 6,
-    durationMs: Long = 180L,
-    onFinish: () -> Unit = {}
-) {
-    val currentLevel = ZoomLogic.clamp(record.zoomLevel)
-    val totalFactor = ZoomMath.zoomFactor(currentLevel, targetLevel)
-    if (kotlin.math.abs(totalFactor - 1f) < 0.005f) return
-
-    val factorPerStep = ZoomMath.stepFactor(totalFactor, steps)
-    val stepDelayMs = (durationMs / steps).coerceAtLeast(16L)
-    record.isProgrammaticZoom = true
-
-    var step = 0
-    val runnable = object : Runnable {
-        override fun run() {
-            if (record.webView !== webView) {
-                record.isProgrammaticZoom = false
-                return
-            }
-            if (step < steps) {
-                val scrollBeforeX = webView.scrollX
-                val scrollBeforeY = webView.scrollY
-                webView.zoomBy(factorPerStep)
-                if (tapX != null && tapY != null) {
-                    val targetX = ZoomMath.targetScroll(scrollBeforeX, tapX, factorPerStep)
-                    val targetY = ZoomMath.targetScroll(scrollBeforeY, tapY, factorPerStep)
-                    val dx = ZoomMath.scrollDelta(targetX, webView.scrollX)
-                    val dy = ZoomMath.scrollDelta(targetY, webView.scrollY)
-                    if (dx != 0 || dy != 0) {
-                        webView.scrollBy(dx, dy)
-                    }
-                }
-                step++
-                if (step < steps) {
-                    webView.postDelayed(this, stepDelayMs)
-                } else {
-                    record.isProgrammaticZoom = false
-                    record.zoomLevel = ZoomLogic.clamp(targetLevel)
-                    onFinish()
-                }
-            } else {
-                record.isProgrammaticZoom = false
-                onFinish()
-            }
-        }
-    }
-    webView.post(runnable)
 }

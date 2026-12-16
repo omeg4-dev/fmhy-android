@@ -56,6 +56,9 @@ object BlockedHosts {
     }
 }
 
+/** A tab's zoom level reported during a pinch, see [TabManager.liveZoom]. */
+data class LiveZoom(val tabId: Long, val level: Float)
+
 data class TabState(
     val id: Long,
     val url: String,
