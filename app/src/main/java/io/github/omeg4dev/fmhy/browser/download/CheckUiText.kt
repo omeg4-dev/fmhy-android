@@ -7,6 +7,8 @@ import java.util.Locale
 
 object CheckUiText {
 
+    const val ANALYSIS_RUNNING = "Analysis running. This can take a few minutes. You'll get a notification when it's done."
+
     fun checkedLine(result: ScanResult, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
         val checkedZdt = Instant.ofEpochMilli(result.checkedAt).atZone(zone)
         val nowZdt = Instant.ofEpochMilli(nowMs).atZone(zone)

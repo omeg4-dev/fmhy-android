@@ -33,6 +33,8 @@ fun ScanResultView(
     onOpenReport: (String) -> Unit,
     modifier: Modifier = Modifier,
     isLink: Boolean = false,
+    /** False when a surrounding card already shows the verdict title (download dialog notice). */
+    showTitle: Boolean = true,
 ) {
     val titleText = if (isLink) {
         CheckUiText.linkVerdictTitle(result.verdict)
@@ -52,29 +54,31 @@ fun ScanResultView(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Title line
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = titleColor,
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = titleText,
-                style = MaterialTheme.typography.titleMedium,
-                color = titleColor,
-            )
+        if (showTitle) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = titleColor,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = titleColor,
+                )
+            }
         }
 
         // When running
         if (result.isRunning) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Text(
-                text = "Analysis running. This can take a few minutes. You'll get a notification when it's done.",
+                text = CheckUiText.ANALYSIS_RUNNING,
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
