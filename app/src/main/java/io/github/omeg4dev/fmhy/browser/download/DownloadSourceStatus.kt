@@ -1,9 +1,9 @@
 package io.github.omeg4dev.fmhy.browser.download
 
+import io.github.omeg4dev.fmhy.browser.LookalikeText
 import io.github.omeg4dev.fmhy.data.safety.SafetyStatus
 import io.github.omeg4dev.fmhy.data.safety.Verdict
 import io.github.omeg4dev.fmhy.data.safety.Via
-import java.net.URI
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -69,24 +69,6 @@ data class DownloadSourceStatus(
             SafetyStatus.INVALID -> SourceKind.NOT_LISTED
         }
 
-        private fun extractHost(url: String): String? {
-            val trimmed = url.trim()
-            if (trimmed.isEmpty()) return null
-            val withScheme = if (!trimmed.contains("://")) "https://$trimmed" else trimmed
-            return try {
-                val u = URI(withScheme)
-                (u.host ?: withScheme.substringAfter("://").substringBefore('/').substringBefore(':').substringBefore('?'))
-                    .trim()
-                    .lowercase()
-                    .removePrefix("www.")
-            } catch (_: Exception) {
-                withScheme.substringAfter("://").substringBefore('/').substringBefore(':').substringBefore('?')
-                    .trim()
-                    .lowercase()
-                    .removePrefix("www.")
-            }.ifEmpty { null }
-        }
-
         fun from(
             fileVerdict: Verdict,
             pageVerdict: Verdict?,
@@ -126,7 +108,7 @@ data class DownloadSourceStatus(
                 else -> null
             }
             val lookalikeOf = lookalikeEntry?.let { entry ->
-                entry.name.ifBlank { extractHost(entry.url) ?: entry.url }
+                LookalikeText.hostOf(listOf(entry)) ?: entry.name.ifBlank { null }
             }
 
             return DownloadSourceStatus(
@@ -184,12 +166,12 @@ private data class DownloadSourceStatusDto(
 )
 
 object DownloadSourceText {
-    fun title(kind: SourceKind): String = when (kind) {
+    fun title(kind: SourceKind, lookalikeOf: String? = null): String = when (kind) {
         SourceKind.STARRED -> "Starred on FMHY"
         SourceKind.LISTED -> "Listed on FMHY"
         SourceKind.NOT_LISTED -> "Not listed on FMHY"
         SourceKind.UNSAFE -> "Listed as unsafe by FMHY"
-        SourceKind.LOOKALIKE -> "Known fake lookalike of a listed site"
+        SourceKind.LOOKALIKE -> LookalikeText.line(lookalikeOf)
     }
 
     const val mirrorSuffix: String = " (mirror of a listed site)"

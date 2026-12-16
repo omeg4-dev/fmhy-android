@@ -238,7 +238,7 @@ fun InterstitialOverlay(
                     tint = iconTint,
                 )
                 Text(
-                    text = InterstitialMerge.sentence(state.reasons.first()),
+                    text = InterstitialMerge.sentence(state.reasons.first(), state.lookalikeOf),
                     style = MaterialTheme.typography.headlineSmall,
                     color = iconTint,
                     textAlign = TextAlign.Center,
@@ -249,7 +249,7 @@ fun InterstitialOverlay(
                 )
                 for (reason in state.reasons.drop(1)) {
                     Text(
-                        text = InterstitialMerge.sentence(reason),
+                        text = InterstitialMerge.sentence(reason, state.lookalikeOf),
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                     )
@@ -424,7 +424,7 @@ fun DownloadDialog(
                                 SourceKind.LOOKALIKE -> SiteBarKind.UNSAFE
                             }
                             val spec = statusIconSpec(siteBarKind)
-                            val title = DownloadSourceText.title(sourceStatus.kind) +
+                            val title = DownloadSourceText.title(sourceStatus.kind, sourceStatus.lookalikeOf) +
                                 if (sourceStatus.isMirror) DownloadSourceText.mirrorSuffix else ""
 
                             Row(
@@ -456,7 +456,12 @@ fun DownloadDialog(
                                 )
                                 if (sourceStatus.pageKind != null && sourceStatus.pageKind != sourceStatus.fileKind) {
                                     Text(
-                                        text = "The page: " + DownloadSourceText.title(sourceStatus.pageKind),
+                                        text = "The page: " + DownloadSourceText.title(
+                                            sourceStatus.pageKind,
+                                            // The host belongs to the file when the file itself is the lookalike.
+                                            sourceStatus.lookalikeOf
+                                                .takeIf { sourceStatus.fileKind != SourceKind.LOOKALIKE },
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

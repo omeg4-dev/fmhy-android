@@ -32,6 +32,8 @@ data class InterstitialState(
     val note: String?,
     /** Raw filter rule, shown only under "Details"; null unless FILTER_BLOCK is a reason. */
     val filterRule: String?,
+    /** Host of the listed FMHY site the name resembles; only when LOOKALIKE is a reason. */
+    val lookalikeOf: String? = null,
 )
 
 data class BlockedRequest(

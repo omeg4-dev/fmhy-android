@@ -323,6 +323,7 @@ class InterstitialMergeTest {
         assertNull(combine("dropdrive.org"))
         assertEquals(listOf(WarningReason.LOOKALIKE), combine("somewhere-else.com")!!.reasons)
         assertEquals(listOf(WarningReason.LOOKALIKE), combine(null)!!.reasons)
+        assertEquals("dropdrive.org", combine(null)!!.lookalikeOf)
     }
 
     @Test
@@ -330,6 +331,10 @@ class InterstitialMergeTest {
         assertEquals("FMHY lists this site as unsafe", InterstitialMerge.sentence(WarningReason.UNSAFE))
         assertEquals("FMHY flags this site as potentially unsafe", InterstitialMerge.sentence(WarningReason.POTENTIALLY_UNSAFE))
         assertEquals("An ad-blocking filter blocks this site", InterstitialMerge.sentence(WarningReason.FILTER_BLOCK))
-        assertEquals("looks like a fake copy of a site FMHY lists", InterstitialMerge.sentence(WarningReason.LOOKALIKE))
+        assertEquals("Name looks like a site FMHY lists", InterstitialMerge.sentence(WarningReason.LOOKALIKE))
+        assertEquals(
+            "Name looks like a listed site: fluxer.app",
+            InterstitialMerge.sentence(WarningReason.LOOKALIKE, "fluxer.app"),
+        )
     }
 }

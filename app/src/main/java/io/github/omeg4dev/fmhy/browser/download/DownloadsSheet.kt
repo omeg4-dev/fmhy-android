@@ -1271,7 +1271,7 @@ private fun DownloadEntryRow(
 
             if (showFmhyStatusDialog && item.fmhy != null) {
                 val status = item.fmhy
-                val titleWithMirror = DownloadSourceText.title(status.kind) +
+                val titleWithMirror = DownloadSourceText.title(status.kind, status.lookalikeOf) +
                     if (status.isMirror) DownloadSourceText.mirrorSuffix else ""
                 AlertDialog(
                     onDismissRequest = { showFmhyStatusDialog = false },

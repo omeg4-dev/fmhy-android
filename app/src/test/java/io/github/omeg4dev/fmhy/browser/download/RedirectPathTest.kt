@@ -139,7 +139,7 @@ class RedirectPathTest {
 
         val lookalikeFlag = HopFlag("f4mhy.net", "https://f4mhy.net/app.apk", WarningReason.LOOKALIKE)
         assertEquals(
-            "The download was redirected from legit.com to f4mhy.net, which looks like a fake copy of a site FMHY lists.",
+            "The download was redirected from legit.com to f4mhy.net. Name looks like a site FMHY lists.",
             RedirectWarningText.sentence("legit.com", lookalikeFlag)
         )
     }

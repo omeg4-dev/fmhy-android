@@ -12,7 +12,9 @@ object ScanLinks {
     fun linkReport(service: ScanService, url: String): String {
         val enc = URLEncoder.encode(url, "UTF-8")
         return when (service) {
-            ScanService.VIRUSTOTAL -> "https://www.virustotal.com/gui/search/$enc"
+            // VT's web app decodes the search path once before routing: a single-encoded "%2F" turns back
+            // into "/" and lands on its 404 page. Encoded twice, VT resolves it to the URL report itself.
+            ScanService.VIRUSTOTAL -> "https://www.virustotal.com/gui/search/" + URLEncoder.encode(enc, "UTF-8")
             ScanService.HYBRID_ANALYSIS -> "https://hybrid-analysis.com/search?query=$enc"
         }
     }

@@ -1,5 +1,6 @@
 package io.github.omeg4dev.fmhy.ui.check
 
+import io.github.omeg4dev.fmhy.browser.LookalikeText
 import io.github.omeg4dev.fmhy.browser.WarningReason
 import io.github.omeg4dev.fmhy.browser.download.RedirectTraceResult
 import io.github.omeg4dev.fmhy.browser.download.ScanLinks
@@ -120,10 +121,10 @@ fun redirectStepDisplay(
     is StepState.Done -> redirectSummary(step.value)
 }
 
-fun hopFlagLabel(reason: WarningReason): String = when (reason) {
+fun hopFlagLabel(reason: WarningReason, lookalikeOf: String? = null): String = when (reason) {
     WarningReason.UNSAFE -> "Flagged: unsafe"
     WarningReason.POTENTIALLY_UNSAFE -> "Flagged: potentially unsafe"
-    WarningReason.LOOKALIKE -> "Flagged: lookalike"
+    WarningReason.LOOKALIKE -> LookalikeText.line(lookalikeOf)
     WarningReason.FILTER_BLOCK -> "Flagged: blocked by filter"
 }
 

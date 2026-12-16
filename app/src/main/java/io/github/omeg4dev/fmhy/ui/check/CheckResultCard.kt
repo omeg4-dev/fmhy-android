@@ -74,6 +74,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.omeg4dev.fmhy.browser.LookalikeText
 import io.github.omeg4dev.fmhy.browser.WarningReason
 import io.github.omeg4dev.fmhy.browser.download.RedirectTraceResult
 import io.github.omeg4dev.fmhy.browser.download.ScanError
@@ -611,7 +612,7 @@ private fun RedirectDetails(
                             WarningOrange
                         }
                         Text(
-                            text = hopFlagLabel(hop.flag.reason),
+                            text = hopFlagLabel(hop.flag.reason, LookalikeText.hostOf(hop.flag.lookalikes)),
                             style = MaterialTheme.typography.labelSmall,
                             color = flagColor,
                             modifier = Modifier.padding(start = 24.dp),

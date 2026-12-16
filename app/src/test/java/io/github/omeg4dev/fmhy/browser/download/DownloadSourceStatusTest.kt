@@ -181,7 +181,7 @@ class DownloadSourceStatusTest {
         assertEquals(SourceKind.LOOKALIKE, status.kind)
         assertEquals(SourceKind.LOOKALIKE, status.fileKind)
         assertEquals(SourceKind.NOT_LISTED, status.pageKind)
-        assertEquals("TargetSite", status.lookalikeOf)
+        assertEquals("targetsite.com", status.lookalikeOf)
     }
 
     @Test
@@ -314,7 +314,11 @@ class DownloadSourceStatusTest {
         assertEquals("Listed on FMHY", DownloadSourceText.title(SourceKind.LISTED))
         assertEquals("Not listed on FMHY", DownloadSourceText.title(SourceKind.NOT_LISTED))
         assertEquals("Listed as unsafe by FMHY", DownloadSourceText.title(SourceKind.UNSAFE))
-        assertEquals("Known fake lookalike of a listed site", DownloadSourceText.title(SourceKind.LOOKALIKE))
+        assertEquals("Name looks like a site FMHY lists", DownloadSourceText.title(SourceKind.LOOKALIKE))
+        assertEquals(
+            "Name looks like a listed site: fluxer.app",
+            DownloadSourceText.title(SourceKind.LOOKALIKE, "fluxer.app"),
+        )
 
         // Neutral "Not listed" wording: must not contain "unsafe" or "warning"
         val notListed = DownloadSourceText.title(SourceKind.NOT_LISTED)

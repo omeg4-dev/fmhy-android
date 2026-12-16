@@ -2,6 +2,7 @@ package io.github.omeg4dev.fmhy.browser.download
 
 import io.github.omeg4dev.fmhy.browser.InterstitialMerge
 import io.github.omeg4dev.fmhy.browser.LookalikeAllow
+import io.github.omeg4dev.fmhy.browser.LookalikeText
 import io.github.omeg4dev.fmhy.browser.WarningReason
 import io.github.omeg4dev.fmhy.data.model.Entry
 import io.github.omeg4dev.fmhy.data.safety.SafeGuard
@@ -78,6 +79,10 @@ object RedirectPath {
 
 object RedirectWarningText {
     fun sentence(from: String, flag: HopFlag): String {
+        if (flag.reason == WarningReason.LOOKALIKE) {
+            val line = LookalikeText.line(LookalikeText.hostOf(flag.lookalikes))
+            return "The download was redirected from $from to ${flag.host}. $line."
+        }
         val raw = InterstitialMerge.sentence(flag.reason)
         val clause = raw.replace(" this site", "")
             .let { if (it.startsWith("An ")) "an " + it.removePrefix("An ") else it }

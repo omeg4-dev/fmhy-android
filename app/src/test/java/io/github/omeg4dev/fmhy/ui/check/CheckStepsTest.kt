@@ -217,7 +217,8 @@ class CheckStepsTest {
     fun hopFlagLabelsMatchExpectedStrings() {
         assertEquals("Flagged: unsafe", hopFlagLabel(WarningReason.UNSAFE))
         assertEquals("Flagged: potentially unsafe", hopFlagLabel(WarningReason.POTENTIALLY_UNSAFE))
-        assertEquals("Flagged: lookalike", hopFlagLabel(WarningReason.LOOKALIKE))
+        assertEquals("Name looks like a site FMHY lists", hopFlagLabel(WarningReason.LOOKALIKE))
+        assertEquals("Name looks like a listed site: fluxer.app", hopFlagLabel(WarningReason.LOOKALIKE, "fluxer.app"))
     }
 
     @Test

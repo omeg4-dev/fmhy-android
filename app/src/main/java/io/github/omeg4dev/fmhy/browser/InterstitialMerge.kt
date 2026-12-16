@@ -50,13 +50,14 @@ object InterstitialMerge {
             reasons = reasons,
             note = note,
             filterRule = rule,
+            lookalikeOf = if (WarningReason.LOOKALIKE in reasons) verdict?.let { LookalikeText.hostOf(it.lookalikes) } else null,
         )
     }
 
-    fun sentence(reason: WarningReason): String = when (reason) {
+    fun sentence(reason: WarningReason, lookalikeOf: String? = null): String = when (reason) {
         WarningReason.UNSAFE -> "FMHY lists this site as unsafe"
         WarningReason.POTENTIALLY_UNSAFE -> "FMHY flags this site as potentially unsafe"
         WarningReason.FILTER_BLOCK -> "An ad-blocking filter blocks this site"
-        WarningReason.LOOKALIKE -> "looks like a fake copy of a site FMHY lists"
+        WarningReason.LOOKALIKE -> LookalikeText.line(lookalikeOf)
     }
 }
