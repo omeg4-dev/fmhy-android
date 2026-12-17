@@ -40,8 +40,8 @@ REQUIRED_FILES = (
     "static/site.css",
     "static/site.js",
     "static/LICENSES.txt",
-    "static/fonts/geist-latin.woff2",
-    "static/fonts/geist-mono-latin.woff2",
+    "static/fonts/newsreader-regular-latin.woff2",
+    "static/fonts/newsreader-semibold-latin.woff2",
     "static/fonts/OFL.txt",
     "img/logo.webp",
     *[f"img/raw-{s}-{w}.webp" for s in SHOTS for w in (360, 720)],
@@ -323,8 +323,8 @@ def run_checks(out_dir: Path) -> list[tuple[str, bool, str]]:
     home_file = out_dir / "index.html"
     css_file = out_dir / "static/site.css"
     js_file = out_dir / "static/site.js"
-    font1 = out_dir / "static/fonts/geist-latin.woff2"
-    font2 = out_dir / "static/fonts/geist-mono-latin.woff2"
+    font1 = out_dir / "static/fonts/newsreader-regular-latin.woff2"
+    font2 = out_dir / "static/fonts/newsreader-semibold-latin.woff2"
     if all(p.is_file() for p in (home_file, css_file, js_file, font1, font2)) and home is not None:
         core_bytes = home_file.stat().st_size + css_file.stat().st_size + js_file.stat().st_size
         img_srcs = {img["src"] for img in home.images if img.get("src", "").startswith(BASE)}

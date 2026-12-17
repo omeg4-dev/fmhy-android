@@ -1,6 +1,6 @@
 Third-party assets used by this website:
 
-1. Geist & Geist Mono fonts
+1. Newsreader font (Production Type)
    License: SIL Open Font License 1.1 (OFL-1.1)
    See: fonts/OFL.txt
 
