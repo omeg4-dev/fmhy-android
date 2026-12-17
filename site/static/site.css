@@ -857,6 +857,8 @@ code {
 }
 
 .doc-section h2 {
+  font-size: 28px;
+  line-height: 1.2;
   margin-bottom: 20px;
 }
 
@@ -1150,8 +1152,7 @@ code {
 
 .footer-ver {
   margin-top: 12px;
-  font: 400 13px/1.4 var(--font-mono);
-  font-variant-numeric: tabular-nums;
+  font: 400 14px/1.4 var(--font-sans);
   color: var(--ink-3);
 }
 
