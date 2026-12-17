@@ -1,0 +1,4 @@
+- The download dialog is redesigned: file, safety check and folder at a glance
+- Pinch and double-tap zoom are smoother
+- The refresh circle and zoom pill no longer stay on screen
+- VirusTotal link reports open, lookalike warnings name the listed site
