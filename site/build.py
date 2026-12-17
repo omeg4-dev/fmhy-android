@@ -48,6 +48,7 @@ README_PATH = ROOT_DIR / "README.md"
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 SHOT_NAMES = ("welcome", "search", "section", "check", "browser", "hub", "saved", "look")
+PLATES = {"section": (0, 420, 1080, 1640), "check": (0, 300, 1080, 1460)}
 WHY_ICONS = ("bell", "bookmark-check", "history", "shield-check", "life-buoy", "link", "folder-heart")
 
 GITHUB_MARK_SVG = (
@@ -293,6 +294,20 @@ def render_phone_img(shot_name: str, alt: str, *, hero_front: bool = False, eage
     )
 
 
+def render_plate_img(name: str, alt: str, *, hero: bool = False) -> str:
+    left, top, right, bottom = PLATES[name]
+    width = right - left
+    height = bottom - top
+    sizes = "(max-width: 860px) 92vw, 460px"
+    extra = ' fetchpriority="high"' if hero else ""
+    return (
+        f'<img class="plate-img" src="{BASE}img/plate-{name}-1080.webp" '
+        f'srcset="{BASE}img/plate-{name}-540.webp 540w, {BASE}img/plate-{name}-1080.webp 1080w" '
+        f'sizes="{sizes}" width="{width}" height="{height}" '
+        f'alt="{escape(alt, quote=True)}" decoding="async"{extra}>'
+    )
+
+
 def build_why_rows(md: MarkdownIt) -> str:
     lines = [
         ln.strip()
@@ -335,7 +350,7 @@ def build_features_groups(md: MarkdownIt) -> str:
     for title, items in sections:
         lis = "\n".join(f"<li>{md.renderInline(item)}</li>" for item in items)
         blocks.append(
-            f'<div class="feature-group reveal">\n'
+            f'<div class="feature-group">\n'
             f"  <h3>{escape(title)}</h3>\n"
             f'  <ul class="dot-list">\n{lis}\n  </ul>\n'
             f"</div>"
@@ -407,6 +422,15 @@ def prepare_images(out_dir: Path) -> None:
                 height = round(rgb.height * width / rgb.width)
                 resized = rgb.resize((width, height), Image.Resampling.LANCZOS)
                 resized.save(img_dir / f"raw-{shot}-{width}.webp", format="WEBP", quality=82, method=6)
+
+    for name, box in PLATES.items():
+        src = SHOTS_DIR / f"raw-{name}.png"
+        with Image.open(src) as im:
+            cropped = im.convert("RGB").crop(box)
+            cropped.save(img_dir / f"plate-{name}-1080.webp", format="WEBP", quality=82, method=6)
+            half_h = round(cropped.height * 540 / cropped.width)
+            half = cropped.resize((540, half_h), Image.Resampling.LANCZOS)
+            half.save(img_dir / f"plate-{name}-540.webp", format="WEBP", quality=82, method=6)
 
     with Image.open(LOGO_SRC) as logo:
         rgba = logo.convert("RGBA")
@@ -519,6 +543,15 @@ def build_site(release: ReleaseInfo, out_dir: Path, *, sync_readme: bool = False
             "shot_check": render_phone_img("check", "Link Checker showing FMHY status and redirects"),
             "shot_browser": render_phone_img("browser", "Built-in browser with FMHY badge and ad blocking"),
             "shot_hub": render_phone_img("hub", "What's new activity hub showing added and starred sites"),
+            "plate_section_img": render_plate_img(
+                "section",
+                "The Streaming section in the app: starred sites, a +1 badge and the section header with 246 sites",
+                hero=True,
+            ),
+            "plate_check_img": render_plate_img(
+                "check",
+                "The Link Checker on stremio.com: Starred on FMHY, its FMHY list path and one redirect",
+            ),
             "new_bullets": bullets_html,
             "why_rows": build_why_rows(md),
             "features_groups": build_features_groups(md),

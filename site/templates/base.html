@@ -6,8 +6,7 @@
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="canonical" href="${canonical}">
-<meta name="theme-color" content="#0b0b10" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#fafafc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1916">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:type" content="website">
@@ -21,7 +20,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="${base}apple-touch-icon.png">
 <link rel="preload" href="${base}static/fonts/newsreader-semibold-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${base}static/site.css">
-<script>document.documentElement.classList.add('js')</script>
+<script>document.documentElement.classList.add('js');try{if(sessionStorage.getItem('fmhy-plate'))document.documentElement.classList.add('plate-seen');else sessionStorage.setItem('fmhy-plate','1')}catch(e){}</script>
 <script src="${base}static/site.js" defer></script>
 </head>
 <body>
@@ -37,14 +36,8 @@
       <a href="${base}#features"${nav_features_current}>Features</a>
       <a class="nav-install" href="${base}install/"${nav_install_current}>Install</a>
       <a href="${base}privacy/"${nav_privacy_current}>Privacy</a>
+      <a href="${repo_url}">GitHub</a>
     </nav>
-    <div class="hdr-actions">
-      <a class="hdr-cta" href="${repo_url}" aria-label="FMHY for Android on GitHub">
-        ${github_mark}
-        <span>Star on GitHub</span>
-      </a>
-      <a class="hdr-dl" href="${android_url}">${ico_download_sm}<span>Download</span></a>
-    </div>
   </div>
 </header>
 
