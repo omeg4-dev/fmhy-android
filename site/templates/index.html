@@ -13,7 +13,7 @@
       </div>
       <p class="release-meta">Version ${version}, released ${date}. Needs Android 8.0 or newer.</p>
     </div>
-    <figure class="plate plate--hero" aria-labelledby="plate1-cap">
+    <figure class="plate plate--hero" id="plate1" aria-labelledby="plate1-cap">
       <div class="plate-frame" style="--ar: 1300 / 1220">
         ${plate_section_img}
         <svg class="plate-leaders" viewBox="0 0 1300 1220" aria-hidden="true" focusable="false">
@@ -53,7 +53,7 @@
       <p>Share a link to the app, paste it, or select it in any app. You see whether it is listed on FMHY, starred, a known clone or a look-alike, with every redirect and an optional VirusTotal check. The lists come from FMHY SafeGuard.</p>
       <p>The app also warns you before unsafe sites and before APK or EXE downloads.</p>
     </div>
-    <figure class="plate" aria-labelledby="plate2-cap">
+    <figure class="plate" id="plate2" aria-labelledby="plate2-cap">
       <div class="plate-frame" style="--ar: 1300 / 1160">
         ${plate_check_img}
         <svg class="plate-leaders" viewBox="0 0 1300 1160" aria-hidden="true" focusable="false">
@@ -74,42 +74,117 @@
       </figcaption>
     </figure>
   </div>
+</section>
 
-  <div class="wrap features-also">
-    <h2>Search, browse, keep up.</h2>
-    <ul class="also">
-      <li>
-        <h3>Search that forgives typos</h3>
-        <p>Typo-tolerant search over every site: <code>stremo</code> finds Stremio. Filters like <code>in:video anime</code> or <code>is:starred</code>, starred sites first, and optional Smart search that understands what you mean.</p>
-      </li>
-      <li>
-        <h3>A browser that knows FMHY</h3>
-        <p>uBlock Origin filter lists, pop-up and redirect blocking, tabs and private tabs. A badge in the address bar shows whether the page you are on is listed on FMHY, and a dead site is one tap away from a mirror.</p>
-      </li>
-      <li>
-        <h3>What changed since your last visit</h3>
-        <p>See every site that was added, removed, starred or moved since your last visit. Follow sections to get one notification when they change. Your saved sites are watched too.</p>
-      </li>
-    </ul>
+<section class="section section-search" aria-labelledby="search-h">
+  <div class="wrap search-grid">
+    <div class="feature-copy">
+      <h2 id="search-h">Type it wrong, still find it.</h2>
+      <p>Typo-tolerant search over every site: <code>stremo</code> finds Stremio. Filters like <code>in:video anime</code> or <code>is:starred</code>, starred sites first, and tap the path under a result to open its section.</p>
+      <p>Smart search finds sites by meaning, not only by name. It is opt-in, a one-time 6.9 MB download.</p>
+    </div>
+    <figure class="plate" id="plate3" aria-labelledby="plate3-cap">
+      <div class="plate-frame" style="--ar: 1300 / 1010">
+        ${plate_search_img}
+        <svg class="plate-leaders" viewBox="0 0 1300 1010" aria-hidden="true" focusable="false">
+          <g class="leader" style="--i:0"><circle class="anchor" cx="316" cy="92" r="11"/><path pathLength="1" d="M316 92 L346 180 H1205"/></g>
+          <g class="leader" style="--i:1"><circle class="anchor" cx="352" cy="554" r="11"/><path pathLength="1" d="M352 554 H1205"/></g>
+          <g class="leader" style="--i:2"><circle class="anchor" cx="272" cy="642" r="11"/><path pathLength="1" d="M272 642 H1205"/></g>
+        </svg>
+        <span class="pin" aria-hidden="true" style="--x:95.77%;--y:17.82%;--i:0">1</span>
+        <span class="pin" aria-hidden="true" style="--x:95.77%;--y:54.85%;--i:1">2</span>
+        <span class="pin" aria-hidden="true" style="--x:95.77%;--y:63.56%;--i:2">3</span>
+      </div>
+      <figcaption id="plate3-cap"><span class="plate-no">Plate 3 · </span>Searching for stremo.
+        <ol class="plate-keys">
+          <li>What I typed: stremo.</li>
+          <li>The path to its section. Tap it to open the section.</li>
+          <li>Stremio, starred, so it ranks first.</li>
+        </ol>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section-pair" aria-label="Browser and What's new">
+  <div class="wrap pair-grid">
+    <article class="pair-col">
+      <figure class="plate" id="plate4" aria-labelledby="plate4-cap">
+        <div class="plate-frame" style="--ar: 1300 / 1430">
+          ${plate_browser_img}
+          <svg class="plate-leaders" viewBox="0 0 1300 1430" aria-hidden="true" focusable="false">
+            <g class="leader" style="--i:0"><circle class="anchor" cx="210" cy="118" r="11"/><path pathLength="1" d="M210 118 L235 160 H1205"/></g>
+            <g class="leader" style="--i:1"><circle class="anchor" cx="514" cy="1340" r="11"/><path pathLength="1" d="M514 1340 L542 1395 H1205"/></g>
+          </svg>
+          <span class="pin" aria-hidden="true" style="--x:95.77%;--y:11.19%;--i:0">1</span>
+          <span class="pin" aria-hidden="true" style="--x:95.77%;--y:97.55%;--i:1">2</span>
+        </div>
+        <figcaption id="plate4-cap"><span class="plate-no">Plate 4 · </span>The built-in browser.
+          <ol class="plate-keys">
+            <li>The FMHY status badge for the page you are on.</li>
+            <li>What the blocker stopped on this page.</li>
+          </ol>
+        </figcaption>
+      </figure>
+      <h2>A browser that knows FMHY.</h2>
+      <p>uBlock Origin filter lists, pop-up and redirect blocking, tabs and private tabs. A badge in the address bar shows whether the page you are on is listed on FMHY, and a dead site is one tap away from a mirror.</p>
+    </article>
+    <article class="pair-col">
+      <figure class="plate" id="plate5" aria-labelledby="plate5-cap">
+        <div class="plate-frame" style="--ar: 1300 / 1260">
+          ${plate_hub_img}
+          <svg class="plate-leaders" viewBox="0 0 1300 1260" aria-hidden="true" focusable="false">
+            <g class="leader" style="--i:0"><circle class="anchor" cx="180" cy="425" r="11"/><path pathLength="1" d="M180 425 L200 455 H1205"/></g>
+            <g class="leader" style="--i:1"><circle class="anchor" cx="408" cy="535" r="11"/><path pathLength="1" d="M408 535 L430 588 H1205"/></g>
+            <g class="leader" style="--i:2"><circle class="anchor" cx="443" cy="950" r="11"/><path pathLength="1" d="M443 950 L473 865 H1205"/></g>
+          </svg>
+          <span class="pin" aria-hidden="true" style="--x:95.77%;--y:36.11%;--i:0">1</span>
+          <span class="pin" aria-hidden="true" style="--x:95.77%;--y:46.67%;--i:1">2</span>
+          <span class="pin" aria-hidden="true" style="--x:95.77%;--y:68.65%;--i:2">3</span>
+        </div>
+        <figcaption id="plate5-cap"><span class="plate-no">Plate 5 · </span>What's new, over the last 7 days.
+          <ol class="plate-keys">
+            <li>Pick the window: since your last visit, 24 hours, 7 days or 30 days.</li>
+            <li>Following shows only the sections you follow.</li>
+            <li>Sites that got a star in that window.</li>
+          </ol>
+        </figcaption>
+      </figure>
+      <h2>See what changed since your last visit.</h2>
+      <p>Every site that was added, removed, starred or moved. Follow sections to get one notification when they change. Your saved sites are watched too.</p>
+    </article>
   </div>
 </section>
 
 <section class="section section-why" id="why">
-  <div class="wrap why-grid">
-    <div class="why-intro">
+  <div class="wrap">
+    <div class="why-head">
       <h2>Why not just fmhy.net in a browser?</h2>
       <p class="lead">The wiki works fine in a browser. The app is for the things a browser can't do, because it doesn't know FMHY.</p>
     </div>
-    <ul class="why-list">
-      ${why_rows}
-    </ul>
+    <div class="why-cmp">
+      <div class="cmp-col">
+        <h3>fmhy.net in a browser</h3>
+        <ul class="cmp-list">
+          <li>The live wiki, with every edit as it lands.</li>
+          <li>Nothing to install, and it works on any device.</li>
+          <li>Each link is just a link. The browser can't tell you whether it is listed, starred, removed or a fake.</li>
+        </ul>
+      </div>
+      <div class="cmp-col cmp-col--app">
+        <h3>The app</h3>
+        <ul class="cmp-list">
+          ${why_rows}
+        </ul>
+      </div>
+    </div>
   </div>
 </section>
 
 <section class="section section-all" id="all">
   <div class="wrap">
     <div class="section-head">
-      <h2>And the rest of it.</h2>
+      <h2>Everything else, indexed.</h2>
     </div>
     <div class="features-columns">
       ${features_groups}
@@ -130,9 +205,17 @@
           <span>Download for Android</span>
           <span class="btn-meta">${android_size_mb} MB</span>
         </a>
-        <a class="btn btn-ghost" href="${base}install/">Install help</a>
+        <a class="band-help" href="${base}install/">Install help</a>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="note" id="note" aria-labelledby="note-h">
+  <div class="wrap note-wrap">
+    <h2 id="note-h">A note from me</h2>
+    <p>I wanted FMHY on my phone in a form that works without a connection and knows which sites to trust. So I built this app, and I keep it free, with no ads and no tracking. It is a fan project: the FMHY team decides what gets listed, and I only make it easier to carry around. If something breaks or a site looks wrong in the app, <a href="${repo_url}/issues">open an issue on GitHub</a> and I will look at it.</p>
+    <p class="note-sign">omega</p>
   </div>
 </section>
 

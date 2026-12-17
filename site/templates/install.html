@@ -15,7 +15,7 @@
                 <code class="apk-name">${android_name}</code>
               </div>
               <p class="apk-purpose">Everyone: wiki included, updates itself</p>
-              <p class="apk-meta">v${version} · ${date} · ${android_size_mb} MB</p>
+              <p class="apk-meta">Version ${version}, ${date}, ${android_size_mb} MB</p>
             </div>
             <a class="btn btn-primary" href="${android_url}">
               ${ico_download}
@@ -25,7 +25,9 @@
           </div>
           <div class="hash-row">
             <span class="hash-label">SHA-256</span>
-            <code class="hash-val">${android_digest}</code>
+            <code class="hash-val" id="hash-android">${android_digest}</code>
+            <button class="copy-btn" type="button" data-copy-target="hash-android" hidden>Copy</button>
+            <span class="copy-status" aria-live="polite"></span>
           </div>
         </div>
       </div>
@@ -60,10 +62,9 @@
       <h2>Use it over Tor</h2>
       <a class="link-card" href="${base}install/orbot/">
         <div>
-          <h3>Use FMHY for Android over Tor with Orbot</h3>
+          <h3>Use FMHY for Android over Tor with Orbot <span class="link-card-arrow" aria-hidden="true">›</span></h3>
           <p>Set up Orbot in about 5 minutes</p>
         </div>
-        ${ico_arrow_right}
       </a>
     </section>
   </div>

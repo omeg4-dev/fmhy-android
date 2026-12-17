@@ -48,7 +48,19 @@ README_PATH = ROOT_DIR / "README.md"
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 SHOT_NAMES = ("welcome", "search", "section", "check", "browser", "hub", "saved", "look")
-PLATES = {"section": (0, 420, 1080, 1640), "check": (0, 300, 1080, 1460)}
+PLATES = {
+    "section": (0, 420, 1080, 1640),
+    "check": (0, 300, 1080, 1460),
+    "search": (0, 130, 1080, 1140),
+    "browser": (0, 130, 1080, 1560),
+    "hub": (0, 140, 1080, 1400),
+}
+PLATE_REFS = {
+    "Wiki and search": ("#plate1", "Plates 1, 3"),
+    "Safety and privacy": ("#plate2", "Plate 2"),
+    "Browser": ("#plate4", "Plate 4"),
+    "What's new and notifications": ("#plate5", "Plate 5"),
+}
 WHY_ICONS = ("bell", "bookmark-check", "history", "shield-check", "life-buoy", "link", "folder-heart")
 
 GITHUB_MARK_SVG = (
@@ -314,19 +326,16 @@ def build_why_rows(md: MarkdownIt) -> str:
         for ln in (CONTENT_DIR / "why.md").read_text(encoding="utf-8").splitlines()
         if ln.strip().startswith("- ")
     ]
-    if len(lines) != len(WHY_ICONS):
-        raise ValueError(f"Expected {len(WHY_ICONS)} items in why.md, found {len(lines)}")
-    parts: list[str] = []
-    for icon_name, line in zip(WHY_ICONS, lines, strict=True):
-        inline_html = md.renderInline(line[2:].strip())
-        icon_svg = load_icon(icon_name, size=20, cls="ico")
-        parts.append(
-            f'<li class="why-item">'
-            f'<span class="why-ico">{icon_svg}</span>'
-            f'<p class="why-copy">{inline_html}</p>'
-            f"</li>"
-        )
-    return "\n".join(parts)
+    if len(lines) != 7:
+        raise ValueError(f"Expected 7 items in why.md, found {len(lines)}")
+    return "\n".join(f'<li class="cmp-item">{md.renderInline(line[2:].strip())}</li>' for line in lines)
+
+
+def _format_idx_name(title: str) -> str:
+    parts = title.split(" and ")
+    if len(parts) == 1:
+        return title
+    return " › ".join([parts[0], *(p[:1].upper() + p[1:] for p in parts[1:])])
 
 
 def build_features_groups(md: MarkdownIt) -> str:
@@ -348,12 +357,24 @@ def build_features_groups(md: MarkdownIt) -> str:
 
     blocks: list[str] = []
     for title, items in sections:
+        slug = github_slug(title)
+        display_name = _format_idx_name(title)
+        ref = PLATE_REFS.get(title)
+        if ref:
+            href, ref_label = ref
+            head_inner = (
+                f'<span class="idx-name">{escape(display_name)}</span>'
+                f'<span class="idx-dots" aria-hidden="true"></span>'
+                f'<a class="idx-ref" href="{escape(href, quote=True)}">{escape(ref_label)}</a>'
+            )
+        else:
+            head_inner = f'<span class="idx-name">{escape(display_name)}</span>'
         lis = "\n".join(f"<li>{md.renderInline(item)}</li>" for item in items)
         blocks.append(
-            f'<div class="feature-group">\n'
-            f"  <h3>{escape(title)}</h3>\n"
-            f'  <ul class="dot-list">\n{lis}\n  </ul>\n'
-            f"</div>"
+            f'<section class="idx-group" aria-labelledby="idx-{slug}">\n'
+            f'  <h3 class="idx-head" id="idx-{slug}">{head_inner}</h3>\n'
+            f'  <ul class="idx-list">\n{lis}\n  </ul>\n'
+            f"</section>"
         )
     return "\n".join(blocks)
 
@@ -551,6 +572,18 @@ def build_site(release: ReleaseInfo, out_dir: Path, *, sync_readme: bool = False
             "plate_check_img": render_plate_img(
                 "check",
                 "The Link Checker on stremio.com: Starred on FMHY, its FMHY list path and one redirect",
+            ),
+            "plate_search_img": render_plate_img(
+                "search",
+                "Search results for stremo: Stremio, starred, under Android Streaming",
+            ),
+            "plate_browser_img": render_plate_img(
+                "browser",
+                "The built-in browser on privacyguides.org with the FMHY status badge and the page's block count",
+            ),
+            "plate_hub_img": render_plate_img(
+                "hub",
+                "What's new for the last 7 days: time filters, the Following filter and counts of new, starred and removed sites",
             ),
             "new_bullets": bullets_html,
             "why_rows": build_why_rows(md),
