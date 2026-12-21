@@ -370,15 +370,51 @@ code {
   transition: background-color 450ms cubic-bezier(.2, .8, .2, 1);
 }
 
-.tour-phone {
+/* Phone body: a dark bezel (border) around the screen, a punch-hole camera and a power key. */
+.tour-phone,
+.ch-shot {
+  --bezel: 11px;
+  --body-r: 46px;
   position: relative;
-  height: min(78svh, 820px);
+  box-sizing: content-box;
   aspect-ratio: 720 / 1600;
-  border-radius: 30px;
-  border: 1px solid rgb(255 255 255 / .16);
-  overflow: hidden;
-  box-shadow: 0 24px 60px rgb(0 0 0 / .35);
+  border: var(--bezel) solid #08090b;
+  border-radius: var(--body-r);
   background: #000;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / .2),
+    0 24px 60px rgb(0 0 0 / .4);
+}
+
+.tour-phone::before,
+.ch-shot::before {
+  content: "";
+  position: absolute;
+  top: 22%;
+  right: calc(-1 * var(--bezel) - 4px);
+  width: 3px;
+  height: 14%;
+  border-radius: 0 2px 2px 0;
+  background: #1c1e24;
+}
+
+.tour-phone::after,
+.ch-shot::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: #030304;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / .08);
+  z-index: 2;
+}
+
+.tour-phone {
+  height: min(78svh, 820px);
 }
 
 .tour-phone img {
@@ -388,6 +424,7 @@ code {
   height: 100%;
   object-fit: cover;
   display: block;
+  border-radius: calc(var(--body-r) - var(--bezel));
   opacity: 0;
   transition: opacity 300ms;
 }
@@ -552,15 +589,18 @@ code {
   }
 
   .ch-shot {
+    --bezel: 8px;
+    --body-r: 36px;
     display: block;
     margin: 32px auto 0;
-    width: min(280px, 70vw);
-    aspect-ratio: 720 / 1600;
-    border-radius: 30px;
-    border: 1px solid rgb(255 255 255 / .16);
-    overflow: hidden;
-    box-shadow: 0 24px 60px rgb(0 0 0 / .35);
-    background: #000;
+    width: min(264px, 66vw);
+  }
+
+  .ch-shot::after {
+    top: 11px;
+    width: 11px;
+    height: 11px;
+    margin-left: -5px;
   }
 
   .ch-shot img {
@@ -568,6 +608,7 @@ code {
     height: 100%;
     object-fit: cover;
     display: block;
+    border-radius: calc(var(--body-r) - var(--bezel));
   }
 }
 
