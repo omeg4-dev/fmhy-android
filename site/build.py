@@ -366,22 +366,20 @@ def build_features_groups(md: MarkdownIt) -> str:
     for title, items in sections:
         slug = github_slug(title)
         display_name = _format_idx_name(title)
+        lis = "\n".join(f"<li>{md.renderInline(item)}</li>" for item in items)
         ref = CHAPTER_REFS.get(title)
+        ref_html = ""
         if ref:
             href, ref_label = ref
-            head_inner = (
-                f'<span class="idx-name">{escape(display_name)}</span>'
-                f'<span class="idx-dots" aria-hidden="true"></span>'
-                f'<a class="idx-ref" href="{escape(href, quote=True)}">{escape(ref_label)}</a>'
-            )
-        else:
-            head_inner = f'<span class="idx-name">{escape(display_name)}</span>'
-        lis = "\n".join(f"<li>{md.renderInline(item)}</li>" for item in items)
+            ref_html = f'\n  <a class="idx-ref" href="{escape(href, quote=True)}">{escape(ref_label)}</a>'
         blocks.append(
-            f'<section class="idx-group" aria-labelledby="idx-{slug}">\n'
-            f'  <h3 class="idx-head" id="idx-{slug}">{head_inner}</h3>\n'
-            f'  <ul class="idx-list">\n{lis}\n  </ul>\n'
-            f"</section>"
+            f'<details class="idx-group" id="idx-{slug}">\n'
+            f'  <summary class="idx-head"><h3 class="idx-name">{escape(display_name)}</h3>'
+            f'<span class="idx-count">{len(items)} items</span></summary>\n'
+            f'  <div class="idx-body">\n'
+            f'  <ul class="idx-list">\n{lis}\n  </ul>{ref_html}\n'
+            f"  </div>\n"
+            f"</details>"
         )
     return "\n".join(blocks)
 

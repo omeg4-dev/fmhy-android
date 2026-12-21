@@ -728,46 +728,86 @@ code {
 }
 
 .features-columns {
-  columns: 3;
-  column-gap: 48px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .idx-group {
-  break-inside: avoid;
-  margin-bottom: 36px;
+  border-top: 1px solid var(--rule);
 }
 
 .idx-head {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font: 600 18px/1.3 var(--font-sans);
-  letter-spacing: -0.02em;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 4px;
+  cursor: pointer;
+  list-style: none;
   color: var(--text);
-  margin-bottom: 12px;
 }
 
-.idx-dots {
+.idx-head::-webkit-details-marker {
+  display: none;
+}
+
+.idx-name {
   flex: 1;
-  border-bottom: 1px dotted var(--rule);
-  transform: translateY(-4px);
+  font: 600 20px/1.3 var(--font-sans);
+  letter-spacing: -0.02em;
+}
+
+.idx-count {
+  font: 500 13px/1 var(--font-mono);
+  color: var(--dim);
+}
+
+.idx-head::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin: 0 6px 3px 4px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.idx-group[open] > .idx-head::after {
+  transform: translateY(4px) rotate(225deg);
+}
+
+.idx-head:hover .idx-name {
+  color: var(--accent);
+}
+
+.idx-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-s);
+}
+
+.idx-body {
+  padding: 4px 4px 28px;
 }
 
 .idx-ref {
+  display: inline-block;
+  margin-top: 8px;
   font: 500 14px/1.2 var(--font-sans);
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .idx-list {
   list-style: none;
   padding: 0;
+  columns: 2;
+  column-gap: 48px;
   font-size: 15px;
   line-height: 1.55;
   color: var(--muted);
 }
 
 .idx-list li {
+  break-inside: avoid;
   padding: 5px 0;
 }
 
@@ -1249,12 +1289,6 @@ code {
 }
 
 /* Breakpoints */
-@media (max-width: 960px) {
-  .features-columns {
-    columns: 2;
-  }
-}
-
 @media (max-width: 860px) {
   .edition-inner {
     grid-template-columns: 1fr;
@@ -1291,7 +1325,7 @@ code {
     padding-inline: 20px;
   }
 
-  .features-columns {
+  .idx-list {
     columns: 1;
   }
 
