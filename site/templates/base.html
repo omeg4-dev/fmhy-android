@@ -6,7 +6,7 @@
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="canonical" href="${canonical}">
-<meta name="theme-color" content="#1b1916">
+<meta name="theme-color" content="#0d0e12">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:type" content="website">
@@ -18,9 +18,9 @@
 <link rel="icon" href="${base}favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="${base}favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="${base}apple-touch-icon.png">
-<link rel="preload" href="${base}static/fonts/newsreader-semibold-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${base}static/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${base}static/site.css">
-<script>document.documentElement.classList.add('js');try{if(sessionStorage.getItem('fmhy-plate'))document.documentElement.classList.add('plate-seen');else sessionStorage.setItem('fmhy-plate','1')}catch(e){}</script>
+<script>document.documentElement.classList.add('js')</script>
 <script src="${base}static/site.js" defer></script>
 </head>
 <body>
@@ -32,12 +32,15 @@
       <img src="${base}img/logo.webp" width="28" height="28" alt="">
       <span>FMHY for Android</span>
     </a>
-    <nav class="site-nav" aria-label="Primary">
-      <a href="${base}#features"${nav_features_current}>Features</a>
-      <a class="nav-install" href="${base}install/"${nav_install_current}>Install</a>
-      <a href="${base}privacy/"${nav_privacy_current}>Privacy</a>
-      <a href="${repo_url}">GitHub</a>
-    </nav>
+    <div class="hdr-right">
+      <nav class="site-nav" aria-label="Primary">
+        <a href="${base}#features"${nav_features_current}>Features</a>
+        <a class="nav-install" href="${base}install/"${nav_install_current}>Install</a>
+        <a href="${base}privacy/"${nav_privacy_current}>Privacy</a>
+        <a href="${repo_url}">GitHub</a>
+      </nav>
+      <a class="nav-dl" href="${android_url}">${ico_download_sm}<span>Download</span></a>
+    </div>
   </div>
 </header>
 

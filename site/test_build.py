@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import pytest
 
-from build import ReleaseError, parse_release
+from build import ReleaseError, build_site, parse_release
 
 FIXTURE = Path(__file__).resolve().parent / "tests/release-1.5.0.json"
 
@@ -75,3 +75,21 @@ def test_no_bullets_raises() -> None:
     data["body"] = "Summary.\n\n### What's new\n\n### Details\n- x\n"
     with pytest.raises(ReleaseError, match="at least 1"):
         parse_release(data)
+
+
+def test_sticky_tour_markup_and_no_plates(tmp_path: Path) -> None:
+    rel = parse_release(_load_fixture())
+    out_dir = tmp_path / "_out"
+    build_site(rel, out_dir)
+    index_html = (out_dir / "index.html").read_text(encoding="utf-8")
+
+    assert index_html.count('class="chapter ') == 5
+    stage_start = index_html.index('<div class="tour-phone">')
+    stage_end = index_html.index("</div>", stage_start)
+    stage_block = index_html[stage_start:stage_end]
+    assert stage_block.count("<img") == 5
+
+    lowered = index_html.lower()
+    assert "plate" not in lowered
+    assert "leader" not in lowered
+    assert 'class="pin"' not in lowered

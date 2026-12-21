@@ -48,20 +48,19 @@ README_PATH = ROOT_DIR / "README.md"
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 SHOT_NAMES = ("welcome", "search", "section", "check", "browser", "hub", "saved", "look")
-PLATES = {
-    "section": (0, 420, 1080, 1640),
-    "check": (0, 300, 1080, 1460),
-    "search": (0, 130, 1080, 1140),
-    "browser": (0, 130, 1080, 1560),
-    "hub": (0, 140, 1080, 1400),
+TOUR_SHOTS = (
+    (1, "welcome", "The FMHY home screen: a search bar over 22,110 sites and the wiki sections."),
+    (2, "search", "Search results for stremo, with Stremio starred and its section path above it."),
+    (3, "check", "The Link Checker saying stremio.com is starred on FMHY, with one redirect and an optional VirusTotal check."),
+    (4, "browser", "The built-in browser on a privacy guide page, with the FMHY badge and the blocker panel showing what it stopped."),
+    (5, "hub", "What's new over the last 7 days: 251 active changes, 100 new sites, 20 starred, 69 removed."),
+)
+CHAPTER_REFS = {
+    "Wiki and search": ("#ch-2", "See Search"),
+    "Safety and privacy": ("#ch-3", "See Link Checker"),
+    "Browser": ("#ch-4", "See Browser"),
+    "What's new and notifications": ("#ch-5", "See What's new"),
 }
-PLATE_REFS = {
-    "Wiki and search": ("#plate1", "Plates 1, 3"),
-    "Safety and privacy": ("#plate2", "Plate 2"),
-    "Browser": ("#plate4", "Plate 4"),
-    "What's new and notifications": ("#plate5", "Plate 5"),
-}
-WHY_ICONS = ("bell", "bookmark-check", "history", "shield-check", "life-buoy", "link", "folder-heart")
 
 GITHUB_MARK_SVG = (
     '<svg class="ico ico-github" viewBox="0 0 24 24" width="16" height="16" '
@@ -306,18 +305,26 @@ def render_phone_img(shot_name: str, alt: str, *, hero_front: bool = False, eage
     )
 
 
-def render_plate_img(name: str, alt: str, *, hero: bool = False) -> str:
-    left, top, right, bottom = PLATES[name]
-    width = right - left
-    height = bottom - top
-    sizes = "(max-width: 860px) 92vw, 460px"
-    extra = ' fetchpriority="high"' if hero else ""
+def render_raw_img(shot_name: str, alt: str, *, sizes: str = "(max-width: 960px) 280px, 1px") -> str:
     return (
-        f'<img class="plate-img" src="{BASE}img/plate-{name}-1080.webp" '
-        f'srcset="{BASE}img/plate-{name}-540.webp 540w, {BASE}img/plate-{name}-1080.webp 1080w" '
-        f'sizes="{sizes}" width="{width}" height="{height}" '
-        f'alt="{escape(alt, quote=True)}" decoding="async"{extra}>'
+        f'<img src="{BASE}img/raw-{shot_name}-720.webp" '
+        f'srcset="{BASE}img/raw-{shot_name}-360.webp 360w, {BASE}img/raw-{shot_name}-720.webp 720w" '
+        f'sizes="{sizes}" width="720" height="1600" '
+        f'alt="{escape(alt, quote=True)}" loading="lazy" decoding="async">'
     )
+
+
+def render_tour_stage_imgs() -> str:
+    parts: list[str] = []
+    for ch, shot_name, _ in TOUR_SHOTS:
+        cls = ' class="is-on"' if ch == 1 else ""
+        parts.append(
+            f'<img{cls} data-ch="{ch}" src="{BASE}img/raw-{shot_name}-720.webp" '
+            f'srcset="{BASE}img/raw-{shot_name}-360.webp 360w, {BASE}img/raw-{shot_name}-720.webp 720w" '
+            f'sizes="(min-width: 961px) 360px, 1px" width="720" height="1600" '
+            f'alt="" loading="lazy" decoding="async">'
+        )
+    return "\n      ".join(parts)
 
 
 def build_why_rows(md: MarkdownIt) -> str:
@@ -359,7 +366,7 @@ def build_features_groups(md: MarkdownIt) -> str:
     for title, items in sections:
         slug = github_slug(title)
         display_name = _format_idx_name(title)
-        ref = PLATE_REFS.get(title)
+        ref = CHAPTER_REFS.get(title)
         if ref:
             href, ref_label = ref
             head_inner = (
@@ -443,15 +450,6 @@ def prepare_images(out_dir: Path) -> None:
                 height = round(rgb.height * width / rgb.width)
                 resized = rgb.resize((width, height), Image.Resampling.LANCZOS)
                 resized.save(img_dir / f"raw-{shot}-{width}.webp", format="WEBP", quality=82, method=6)
-
-    for name, box in PLATES.items():
-        src = SHOTS_DIR / f"raw-{name}.png"
-        with Image.open(src) as im:
-            cropped = im.convert("RGB").crop(box)
-            cropped.save(img_dir / f"plate-{name}-1080.webp", format="WEBP", quality=82, method=6)
-            half_h = round(cropped.height * 540 / cropped.width)
-            half = cropped.resize((540, half_h), Image.Resampling.LANCZOS)
-            half.save(img_dir / f"plate-{name}-540.webp", format="WEBP", quality=82, method=6)
 
     with Image.open(LOGO_SRC) as logo:
         rgba = logo.convert("RGBA")
@@ -564,27 +562,12 @@ def build_site(release: ReleaseInfo, out_dir: Path, *, sync_readme: bool = False
             "shot_check": render_phone_img("check", "Link Checker showing FMHY status and redirects"),
             "shot_browser": render_phone_img("browser", "Built-in browser with FMHY badge and ad blocking"),
             "shot_hub": render_phone_img("hub", "What's new activity hub showing added and starred sites"),
-            "plate_section_img": render_plate_img(
-                "section",
-                "The Streaming section in the app: starred sites, a +1 badge and the section header with 246 sites",
-                hero=True,
-            ),
-            "plate_check_img": render_plate_img(
-                "check",
-                "The Link Checker on stremio.com: Starred on FMHY, its FMHY list path and one redirect",
-            ),
-            "plate_search_img": render_plate_img(
-                "search",
-                "Search results for stremo: Stremio, starred, under Android Streaming",
-            ),
-            "plate_browser_img": render_plate_img(
-                "browser",
-                "The built-in browser on privacyguides.org with the FMHY status badge and the page's block count",
-            ),
-            "plate_hub_img": render_plate_img(
-                "hub",
-                "What's new for the last 7 days: time filters, the Following filter and counts of new, starred and removed sites",
-            ),
+            "tour_stage_imgs": render_tour_stage_imgs(),
+            "ch_shot_welcome": render_raw_img("welcome", TOUR_SHOTS[0][2]),
+            "ch_shot_search": render_raw_img("search", TOUR_SHOTS[1][2]),
+            "ch_shot_check": render_raw_img("check", TOUR_SHOTS[2][2]),
+            "ch_shot_browser": render_raw_img("browser", TOUR_SHOTS[3][2]),
+            "ch_shot_hub": render_raw_img("hub", TOUR_SHOTS[4][2]),
             "new_bullets": bullets_html,
             "why_rows": build_why_rows(md),
             "features_groups": build_features_groups(md),
