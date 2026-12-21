@@ -1,10 +1,14 @@
 Third-party assets used by this website:
 
-1. Geist & Geist Mono fonts
+1. Newsreader font (Production Type)
    License: SIL Open Font License 1.1 (OFL-1.1)
    See: fonts/OFL.txt
 
-2. Lucide icons (lucide-static v1.91.0)
+2. Geist and Geist Mono fonts (The Geist Project Authors)
+   License: SIL Open Font License 1.1 (OFL-1.1)
+   See: fonts/geist-OFL.txt
+
+3. Lucide icons (lucide-static v1.91.0)
    ISC License
 
    Copyright (c) 2026 Lucide Icons and Contributors
