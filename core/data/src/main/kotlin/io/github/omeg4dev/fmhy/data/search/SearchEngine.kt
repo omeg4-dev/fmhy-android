@@ -1,6 +1,7 @@
 package io.github.omeg4dev.fmhy.data.search
 
 import io.github.omeg4dev.fmhy.data.DatasetStore
+import io.github.omeg4dev.fmhy.data.link.CrossLinks
 import io.github.omeg4dev.fmhy.data.model.Entry
 import io.github.omeg4dev.fmhy.data.model.EntryKind
 import io.github.omeg4dev.fmhy.data.model.Heading
@@ -140,10 +141,11 @@ open class SearchEngine(
             var parent = h.parentId?.let { headingsById[it] }
             var guard = 0
             while (parent != null && guard++ < 8) {
-                ancestors.add(0, parent.title)
+                ancestors.add(0, CrossLinks.splitLinkTitle(parent.title).first)
                 parent = parent.parentId?.let { headingsById[it] }
             }
-            val n = normalizeForSearch(h.title)
+            // A redirect category has a link as title: its address must not match.
+            val n = normalizeForSearch(CrossLinks.splitLinkTitle(h.title).first)
             built.add(
                 CategoryIndexEntry(
                     CategoryHit(sec, h, listOf(sec.title) + ancestors),

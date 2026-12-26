@@ -42,6 +42,20 @@ class SearchCategoryTest {
         assertEquals(listOf("Gaming", "Emulators"), hits[1].path)
     }
 
+    /** A redirect category has a link as title; only its label is a name. */
+    @Test
+    fun redirectCategoriesMatchByLabelOnly() = runTest {
+        val store = store("redirect.db")
+        store.withConnection { conn ->
+            conn.execSQL("INSERT INTO headings (id, section_id, parent_id, level, title, anchor, ord) VALUES ('gaming/ai', 'gaming', NULL, 1, '[AI Coding Tools](https://www.reddit.com/r/FMHY/wiki/dev-tools)', 'ai', 5);")
+            conn.execSQL("INSERT INTO headings (id, section_id, parent_id, level, title, anchor, ord) VALUES ('gaming/below', 'gaming', 'gaming/ai', 2, 'Below', 'below', 6);")
+        }
+        val engine = SearchEngine(store)
+        assertEquals(listOf("gaming/ai"), engine.searchCategories(QueryParser.parse("ai coding tools")).map { it.heading?.id })
+        assertEquals(emptyList<CategoryHit>(), engine.searchCategories(QueryParser.parse("reddit")))
+        assertEquals(listOf("Gaming", "AI Coding Tools"), engine.searchCategories(QueryParser.parse("below")).single().path)
+    }
+
     @Test
     fun exactBeatsPrefix() = runTest {
         val engine = SearchEngine(store("b.db"))

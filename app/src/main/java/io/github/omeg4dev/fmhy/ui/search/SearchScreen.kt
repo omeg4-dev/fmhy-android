@@ -948,7 +948,7 @@ private fun CategoryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val title = hit.heading?.title ?: hit.section.displayTitle
+    val title = hit.heading?.let { CrossLinks.splitLinkTitle(it.title).first } ?: hit.section.displayTitle
     val words = remember(query) { plainQueryWords(query) }
     val hlColor = MaterialTheme.colorScheme.onPrimaryContainer
     val hlBackground = MaterialTheme.colorScheme.primaryContainer
