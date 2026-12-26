@@ -71,6 +71,7 @@ import io.github.omeg4dev.fmhy.ui.common.rememberHaptics
 import io.github.omeg4dev.fmhy.ui.common.rememberSaveActions
 import io.github.omeg4dev.fmhy.ui.common.rowGestures
 import io.github.omeg4dev.fmhy.ui.common.sectionDisplayTitle
+import io.github.omeg4dev.fmhy.ui.common.withoutDescriptionLinks
 import io.github.omeg4dev.fmhy.ui.common.withInlineCode
 
 @Composable
@@ -105,7 +106,7 @@ internal fun SavedCompactSiteRow(
         else -> displayHeadingPath(liveEntry.headingPath.ifBlank { item.bookmark.headingPath })
     }
     val iconLinks = remember(liveEntry.extraLinks) {
-        liveEntry.extraLinks.filter { linkIconFor(it) != null }.take(5)
+        liveEntry.extraLinks.withoutDescriptionLinks().filter { linkIconFor(it) != null }.take(5)
     }
 
     SwipeToDismissSavedRow(
@@ -323,7 +324,7 @@ internal fun HistoryCompactLiveRow(
     }
     val line2Text = entry.description.ifBlank { displayHeadingPath(entry.headingPath) }
     val iconLinks = remember(entry.extraLinks) {
-        entry.extraLinks.filter { linkIconFor(it) != null }.take(5)
+        entry.extraLinks.withoutDescriptionLinks().filter { linkIconFor(it) != null }.take(5)
     }
 
     fun performAction(action: RowAction) {

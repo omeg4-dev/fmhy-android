@@ -531,39 +531,52 @@ def clean_dangling_separators(s: str) -> str:
 # DESC parser
 # ---------------------------------------------------------------------------
 
-def _parse_desc(desc_text: str, first_entry_extra: list[dict]) -> tuple[str, str, list[dict]]:
+_DESC_SEP = " / "
+
+
+def _parse_desc(desc_text: str) -> tuple[str, str, list[dict]]:
     """
     Parse DESC part of an entry line.
     Split on ' / ' outside link text.
     Parts that are exactly one link → extra_link of first entry.
-    Other parts → tags (plain text with link labels).
-    Returns (description_text, tags_pipe, extra_links_for_first_entry).
+    Other parts → tags (plain text with link labels). Their links are kept as extra links too, with
+    "desc": the 0-based occurrence of the label in the description, so the app can link the text in place.
+    Returns (description_text, tags_pipe, extra_links); the links with "desc" belong to every entry of the line.
     """
     if not desc_text.strip():
         return "", "", []
 
     # Split DESC on ' / ' outside link brackets
-    parts = _split_outside_links(desc_text, " / ")
+    parts = _split_outside_links(desc_text, _DESC_SEP)
 
-    tag_parts = []
-    extra_links = list(first_entry_extra)
+    tag_parts: list[str] = []
+    # Links in line order (social ones first within their part), each with its position in the final description (None = not in the text)
+    found: list[tuple[str, str, int | None]] = []
+    length = 0
+
+    def add_text(text: str, links: list[tuple[str, str, int]]) -> None:
+        nonlocal length
+        start = length + len(_DESC_SEP) if tag_parts else 0
+        tag_parts.append(text)
+        length = start + len(text)
+        found.extend((label, url, start + pos) for label, url, pos in links if label.strip())
 
     for part in parts:
         part = part.strip()
         if not part:
             continue
         if "[" not in part:
-            tag_parts.append(part)
+            add_text(part, [])
             continue
         links = _extract_inline_links(part)
         if len(links) == 1 and _is_sole_link(part, links[0]):
             # This part is exactly one link → extra link
-            extra_links.append({"label": links[0].label, "url": links[0].url})
+            found.append((links[0].label, links[0].url, None))
         else:
             social_links = [l for l in links if l.label.strip().lower() in SOCIAL_LABELS]
             if social_links:
                 for sl in social_links:
-                    extra_links.append({"label": sl.label, "url": sl.url})
+                    found.append((sl.label, sl.url, None))
                 current_text = part
                 positioned = _scan_all_links(current_text)
                 matching = [pl for pl in positioned if pl[0].strip().lower() in SOCIAL_LABELS]
@@ -571,13 +584,29 @@ def _parse_desc(desc_text: str, first_entry_extra: list[dict]) -> tuple[str, str
                     current_text = current_text[:pl[2]] + current_text[pl[3]:]
                 cleaned = clean_dangling_separators(current_text)
                 if cleaned:
-                    tag_parts.append(_markdown_to_plain(cleaned))
+                    add_text(*_markdown_to_plain_with_links(cleaned))
             else:
-                tag_parts.append(_markdown_to_plain(part))
+                add_text(*_markdown_to_plain_with_links(part))
 
     tags = "|".join(tag_parts)
-    description = " / ".join(tag_parts)
+    description = _DESC_SEP.join(tag_parts)
+    extra_links = [
+        {"label": label, "url": url}
+        if at is None
+        else {"label": label, "url": url, "desc": _occurrence_at(description, label, at)}
+        for label, url, at in found
+    ]
     return description, tags, extra_links
+
+
+def _occurrence_at(text: str, label: str, at: int) -> int:
+    """How often label starts in text before index at."""
+    count = 0
+    i = text.find(label)
+    while 0 <= i < at:
+        count += 1
+        i = text.find(label, i + 1)
+    return count
 
 
 def _split_outside_links(text: str, sep: str) -> list[str]:
@@ -636,16 +665,23 @@ def _is_sole_link(text: str, link: InlineLink) -> bool:
 
 def _markdown_to_plain(text: str) -> str:
     """Convert inline markdown to plain text (links → labels, strip bold/italic)."""
+    return _markdown_to_plain_with_links(text)[0]
+
+
+def _markdown_to_plain_with_links(text: str) -> tuple[str, list[tuple[str, str, int]]]:
+    """Plain text of inline markdown, plus (label, url, position in that text) of its links."""
     tokens = _MD.parseInline(text)
     if not tokens:
-        return text
-    parts = []
+        return text, []
+    parts: list[str] = []
+    links: list[tuple[str, str, int]] = []
     for block in tokens:
         children = block.children or []
         i = 0
         while i < len(children):
             t = children[i]
             if t.type == "link_open":
+                href = t.attrs.get("href", "") or ""
                 # Collect label
                 i += 1
                 label_parts = []
@@ -654,13 +690,15 @@ def _markdown_to_plain(text: str) -> str:
                     if ct.type in ("text", "code_inline"):
                         label_parts.append(ct.content)
                     i += 1
-                parts.append("".join(label_parts))
+                label = "".join(label_parts)
+                links.append((label, href, sum(map(len, parts))))
+                parts.append(label)
             elif t.type in ("text", "code_inline"):
                 parts.append(t.content)
             elif t.type == "softbreak":
                 parts.append(" ")
             i += 1
-    return "".join(parts)
+    return "".join(parts), links
 
 
 # ---------------------------------------------------------------------------
@@ -939,13 +977,13 @@ def _parse_bullet_line(
         return None
 
     # Parse DESC
-    description, tags, extra_links = _parse_desc(desc, [])
+    description, tags, extra_links = _parse_desc(desc)
+    desc_links = [l for l in extra_links if "desc" in l]
 
-    # The extra_links from DESC go to the FIRST entry
+    # The extra_links from DESC go to the FIRST entry; every entry shows the description, so each gets the links in it
     entries = []
     for idx, ed in enumerate(entry_dicts):
-        if idx == 0:
-            ed["extra_links"] = ed.get("extra_links", []) + extra_links
+        ed["extra_links"] = ed.get("extra_links", []) + (extra_links if idx == 0 else desc_links)
         e = ParsedEntry(
             name=ed["name"],
             url=ed["url"],
@@ -986,12 +1024,12 @@ def _parse_inline_more_line(
     if not entry_dicts:
         return []
 
-    description, tags, extra_links = _parse_desc(desc, [])
+    description, tags, extra_links = _parse_desc(desc)
+    desc_links = [l for l in extra_links if "desc" in l]
 
     entries = []
     for idx, ed in enumerate(entry_dicts):
-        if idx == 0:
-            ed["extra_links"] = ed.get("extra_links", []) + extra_links
+        ed["extra_links"] = ed.get("extra_links", []) + (extra_links if idx == 0 else desc_links)
         e = ParsedEntry(
             name=ed["name"],
             url=ed["url"],

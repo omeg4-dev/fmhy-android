@@ -4,6 +4,7 @@ import androidx.sqlite.execSQL
 import io.github.omeg4dev.fmhy.data.DatasetStore
 import io.github.omeg4dev.fmhy.data.DatasetStoreTest
 import io.github.omeg4dev.fmhy.data.model.ChangeKind
+import io.github.omeg4dev.fmhy.data.model.Link
 import io.github.omeg4dev.fmhy.data.model.Tier
 import io.github.omeg4dev.fmhy.data.search.SearchEngine
 import java.io.ByteArrayInputStream
@@ -14,7 +15,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPOutputStream
+import io.github.omeg4dev.fmhy.data.parse.Base64Map
 import io.github.omeg4dev.fmhy.data.parse.FmhyParser
+import io.github.omeg4dev.fmhy.data.parse.ParsedSection
+import io.github.omeg4dev.fmhy.data.parse.SectionInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,6 +31,7 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -1364,6 +1369,113 @@ class FmhySyncTest {
         assertEquals("Reader must never observe store reopened mid-replace", false, readerSawMidReplace.get())
         assertEquals(2L, store.version())
 
+        store.close()
+    }
+
+    // BUG-41: links inside descriptions reach phones that already have data.
+
+    private val linksAudioMd = """
+        # Audio
+        * [Numbers](https://numbers.com) - Player / [Extensions](https://e.com/1), [2](https://e.com/2) / [GitHub](https://github.com/n)
+        * [Edited](https://edited.com) - Old text / Use [Translator](https://t.com)
+        * [Plain](https://plain.com) - Nothing to link
+    """.trimIndent()
+
+    private fun oldParser(section: SectionInfo, markdown: String, b64: Base64Map): ParsedSection =
+        FmhyParser.parseSection(section, markdown, b64).let { parsed ->
+            parsed.copy(entries = parsed.entries.map { e -> e.copy(extraLinks = e.extraLinks.filter { it.desc == null }) })
+        }
+
+    /** A store synced at 1000 by the old parser, with a state file from before parserVersion existed. */
+    private suspend fun syncedByOldParser(name: String, files: Map<String, String>): Pair<DatasetStore, File> {
+        val dir = tempFolder.newFolder(name)
+        val store = DatasetStoreTest.createSampleDb(File(dir, "current.db"), version = 1L)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val content = files[request.url.encodedPath] ?: return MockResponse.Builder().code(404).build()
+                val etag = "\"${sha256(content)}\""
+                if (request.headers["If-None-Match"] == etag) return MockResponse.Builder().code(304).build()
+                return MockResponse.Builder().code(200).setHeader("ETag", etag).body(content).build()
+            }
+        }
+        val sync = linkSync(store, dir, 1000L, ::oldParser)
+        assertTrue(sync.sync(force = true) is SyncResult.Updated)
+        val stateFile = File(dir, "sync-state.json")
+        stateFile.writeText(stateFile.readText().replace(Regex(""","parserVersion":\d+"""), ""))
+        assertEquals(0, sync.loadState().parserVersion)
+        assertTrue(store.entriesForSection("audio").flatMap { it.extraLinks }.none { it.desc != null })
+        return store to dir
+    }
+
+    private fun linkSync(
+        store: DatasetStore,
+        dir: File,
+        now: Long,
+        parser: (SectionInfo, String, Base64Map) -> ParsedSection = FmhyParser::parseSection,
+    ) = FmhySync(store = store, dir = dir, client = client, sources = createSources(), clock = { now }, log = {}, parser = parser)
+
+    private fun linkFiles() = mutableMapOf(
+        "/docs/.vitepress/transformer/headers.json" to sampleConstants,
+        "/rentry" to sampleRentry,
+        "/unsafe-domains.txt" to sampleUnsafeDomains,
+        "/unsafe-reasons.json" to sampleUnsafeReasons,
+        "/docs/audio.md" to linksAudioMd,
+        "/docs/video.md" to sampleVideoMd,
+    )
+
+    @Test
+    fun parserUpgradeReadsUnchangedPagesOnceWithoutNews() = runTest {
+        val (store, dir) = syncedByOldParser("upgrade", linkFiles())
+
+        val res = linkSync(store, dir, 2000L).sync()
+        assertTrue("was $res", res is SyncResult.Updated)
+        val entries = store.entriesForSection("audio").associateBy { it.name }
+        assertEquals(
+            listOf(Link("Extensions", "https://e.com/1", 0), Link("2", "https://e.com/2", 0), Link("GitHub", "https://github.com/n")),
+            entries.getValue("Numbers").extraLinks,
+        )
+        assertEquals("Not an edit of the wiki", 1000L, entries.getValue("Numbers").lastChanged)
+        assertEquals(0, store.changes().size)
+
+        val again = linkSync(store, dir, 3000L).sync()
+        assertTrue("Only once, was $again", again is SyncResult.UpToDate)
+        store.close()
+    }
+
+    @Test
+    fun parserUpgradeStillRecordsRealEdits() = runTest {
+        val files = linkFiles()
+        val (store, dir) = syncedByOldParser("upgradeEdit", files)
+        files["/docs/audio.md"] = linksAudioMd.replace("Old text", "New text")
+
+        linkSync(store, dir, 2000L).sync()
+        val change = store.changes().single()
+        assertEquals("Edited", change.name)
+        assertFalse("The new link is not part of the edit: ${change.detail}", change.detail.contains("https://t.com"))
+        val edited = store.entriesForSection("audio").first { it.name == "Edited" }
+        assertEquals(listOf(Link("Translator", "https://t.com", 0)), edited.extraLinks)
+        assertEquals(2000L, edited.lastChanged)
+
+        // From now on a changed link inside a description is an edit like any other.
+        files["/docs/audio.md"] = files.getValue("/docs/audio.md").replace("https://e.com/2", "https://e.com/two")
+        linkSync(store, dir, 3000L).sync()
+        assertEquals(setOf("Edited", "Numbers"), store.changes().map { it.name }.toSet())
+        store.close()
+    }
+
+    @Test
+    fun parserUpgradeIsRetriedForAPageThatFailed() = runTest {
+        val (store, dir) = syncedByOldParser("upgradeFail", linkFiles())
+        linkSync(store, dir, 2000L) { sec, md, b64 ->
+            check(sec.id != "audio") { "boom" }
+            FmhyParser.parseSection(sec, md, b64)
+        }.sync()
+        assertTrue(store.entriesForSection("audio").flatMap { it.extraLinks }.none { it.desc != null })
+
+        linkSync(store, dir, 3000L).sync()
+        assertEquals(3, store.entriesForSection("audio").flatMap { it.extraLinks }.count { it.desc != null })
+        assertEquals(0, store.changes().size)
+        assertEquals(FmhyParser.PARSER_VERSION, linkSync(store, dir, 3000L).loadState().parserVersion)
         store.close()
     }
 }

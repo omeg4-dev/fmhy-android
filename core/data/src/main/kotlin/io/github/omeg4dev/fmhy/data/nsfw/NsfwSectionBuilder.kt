@@ -81,7 +81,7 @@ object NsfwSectionBuilder {
                 isInlineMore = row.isInlineMore,
                 isBase64 = row.isBase64,
                 mirrors = row.mirrors.map { Link(it.label, it.url) },
-                extraLinks = row.extraLinks.map { Link(it.label, it.url) },
+                extraLinks = row.extraLinks.map { Link(it.label, it.url, it.desc) },
                 firstSeen = 0L,
                 lastChanged = 0L,
                 starredAt = null,

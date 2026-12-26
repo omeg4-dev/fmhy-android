@@ -26,7 +26,8 @@ fun websiteSegments(
         add(WebSegment.Mirror(mirror.label, mirror.url))
     }
 
-    val indexedExtra = extraLinks.withIndex().toList()
+    // Links inside the description are tappable in its text.
+    val indexedExtra = extraLinks.withIndex().filter { it.value.desc == null }
     val socialLinks = indexedExtra.filter { isSocial(it.value) }
     val otherLinks = indexedExtra.filter { !isSocial(it.value) }
 

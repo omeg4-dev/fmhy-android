@@ -7,7 +7,24 @@ data class ScannedLink(
     val endIndex: Int
 )
 
+/** A link inside plain text made from Markdown: [start] is where its label begins in that text. */
+private data class PlainLink(val label: String, val url: String, val start: Int)
+
+/** [descLinks] sit inside [description] and belong to every site of the line; [extraLinks] to its first site. */
+private data class ParsedDesc(
+    val description: String,
+    val tags: String,
+    val extraLinks: List<LinkRow>,
+    val descLinks: List<LinkRow>,
+)
+
 object FmhyParser {
+    /**
+     * Raise this when the parser reads more out of an unchanged page: phones then parse every page once more
+     * at the next sync ([io.github.omeg4dev.fmhy.data.sync.SyncState.parserVersion]). 1 = links inside descriptions.
+     */
+    const val PARSER_VERSION = 1
+
     private val FRONT_MATTER_RE = Regex("""^---\s*$""")
     private val HEADING_RE = Regex("""^(#{1,4})\s+(.*)""")
     private val BULLET_RE = Regex("""^(\s*)([*-])\s+(.*)""")
@@ -263,6 +280,8 @@ object FmhyParser {
         return sb.toString()
     }
 
+    private const val DESC_SEPARATOR = " / "
+
     private val SOCIAL_LABELS = setOf(
         "discord", "github", "gitlab", "source code", "telegram",
         "subreddit", "x", "mastodon", "bluesky", ".onion", "status"
@@ -355,14 +374,13 @@ object FmhyParser {
             return null
         }
 
-        val (description, tags, extraLinks) = parseDesc(desc)
+        val parsedDesc = parseDesc(desc)
         for (i in entryCandidates.indices) {
             val e = entryCandidates[i]
-            e.description = description
-            e.tags = tags
-            if (i == 0) {
-                e.extraLinks.addAll(extraLinks)
-            }
+            e.description = parsedDesc.description
+            e.tags = parsedDesc.tags
+            // Every site of the line shows the description, so each one gets the links inside it.
+            e.extraLinks.addAll(if (i == 0) parsedDesc.extraLinks else parsedDesc.descLinks)
         }
 
         return entryCandidates
@@ -526,49 +544,80 @@ object FmhyParser {
         return entries
     }
 
-    private fun parseDesc(descText: String): Triple<String, String, List<LinkRow>> {
+    private fun parseDesc(descText: String): ParsedDesc {
         val trimmed = descText.trim()
         if (trimmed.isEmpty()) {
-            return Triple("", "", emptyList())
+            return ParsedDesc("", "", emptyList(), emptyList())
         }
 
-        val parts = splitOutsideLinks(trimmed, " / ")
+        val parts = splitOutsideLinks(trimmed, DESC_SEPARATOR)
         val tagParts = mutableListOf<String>()
-        val extraLinks = mutableListOf<LinkRow>()
+        // Links in line order (social ones first within their part). Those inside the text keep their position in the final description.
+        val found = mutableListOf<Pair<LinkRow, Int?>>()
+        var length = 0
+
+        fun addText(text: String, links: List<PlainLink> = emptyList()) {
+            val start = if (tagParts.isEmpty()) 0 else length + DESC_SEPARATOR.length
+            tagParts.add(text)
+            length = start + text.length
+            for (link in links) {
+                if (link.label.isNotBlank()) found.add(LinkRow(link.label, link.url) to start + link.start)
+            }
+        }
 
         for (part in parts) {
             val partTrimmed = part.trim()
             if (partTrimmed.isEmpty()) continue
 
             if (!partTrimmed.contains('[')) {
-                tagParts.add(partTrimmed)
+                addText(partTrimmed)
                 continue
             }
 
             val links = extractInlineLinks(partTrimmed)
             if (links.size == 1 && isSoleLink(partTrimmed, links[0])) {
-                extraLinks.add(LinkRow(links[0].label, links[0].url))
+                found.add(LinkRow(links[0].label, links[0].url) to null)
             } else {
                 val socialLinks = links.filter { it.label.trim().lowercase() in SOCIAL_LABELS }
                 if (socialLinks.isNotEmpty()) {
-                    extraLinks.addAll(socialLinks.map { LinkRow(it.label, it.url) })
+                    found.addAll(socialLinks.map { LinkRow(it.label, it.url) to null })
                     var currentText = partTrimmed
                     for (sl in socialLinks.sortedByDescending { it.startIndex }) {
                         currentText = currentText.substring(0, sl.startIndex) + currentText.substring(sl.endIndex)
                     }
                     val cleaned = cleanDanglingSeparators(currentText)
                     if (cleaned.isNotEmpty()) {
-                        tagParts.add(markdownToPlain(cleaned))
+                        val (text, inText) = markdownToPlainWithLinks(cleaned)
+                        addText(text, inText)
                     }
                 } else {
-                    tagParts.add(markdownToPlain(partTrimmed))
+                    val (text, inText) = markdownToPlainWithLinks(partTrimmed)
+                    addText(text, inText)
                 }
             }
         }
 
-        val tags = tagParts.joinToString("|")
-        val description = tagParts.joinToString(" / ")
-        return Triple(description, tags, extraLinks)
+        val description = tagParts.joinToString(DESC_SEPARATOR)
+        val extraLinks = found.map { (link, at) ->
+            if (at == null) link else link.copy(desc = occurrenceAt(description, link.label, at))
+        }
+        return ParsedDesc(
+            description = description,
+            tags = tagParts.joinToString("|"),
+            extraLinks = extraLinks,
+            descLinks = extraLinks.filter { it.desc != null },
+        )
+    }
+
+    /** How often [label] starts in [text] before index [at]: the number the app uses to find the link again. */
+    private fun occurrenceAt(text: String, label: String, at: Int): Int {
+        var count = 0
+        var i = text.indexOf(label)
+        while (i in 0 until at) {
+            count++
+            i = text.indexOf(label, i + 1)
+        }
+        return count
     }
 
     fun splitOutsideLinks(text: String, sep: String): List<String> {
@@ -623,13 +672,17 @@ object FmhyParser {
         return stripped == expected
     }
 
-    fun markdownToPlain(text: String): String {
+    fun markdownToPlain(text: String): String = markdownToPlainWithLinks(text).first
+
+    private fun markdownToPlainWithLinks(text: String): Pair<String, List<PlainLink>> {
         val sb = StringBuilder()
+        val links = mutableListOf<PlainLink>()
         var i = 0
         val n = text.length
         while (i < n) {
             val link = scanLinkAt(text, i)
             if (link != null) {
+                links.add(PlainLink(link.label, link.url, sb.length))
                 sb.append(link.label)
                 i = link.endIndex
             } else {
@@ -642,7 +695,7 @@ object FmhyParser {
                 }
             }
         }
-        return sb.toString()
+        return sb.toString() to links
     }
 
     fun extractInlineLinks(text: String): List<ScannedLink> {

@@ -304,4 +304,60 @@ class FmhyParserTest {
         assertEquals("SponsorBlock", sponsorBlock.name)
         assertEquals(1, sponsorBlock.tier)
     }
+
+    // BUG-41: links inside the description text are kept, with the occurrence of their label in it.
+
+    private fun inText(entry: EntryRow): List<Triple<String, String, Int?>> =
+        entry.extraLinks.filter { it.desc != null }.map { Triple(it.label, it.url, it.desc) }
+
+    @Test
+    fun descriptionNumberGroupsKeepTheirLinks() {
+        val line = "* ⭐ **[Mihon](https://mihon.app/)** - Manga Reader / [Extensions](https://e/1), [2](https://e/2), [3](https://e/3) / " +
+            "[Endorsed Forks](https://f/1), [2](https://f/2) / [Avoid Fakes](https://mihon.app/news) / [Discord](https://discord.gg/mihon)"
+        val e = parseLine(line).entries.single()
+        assertEquals("Manga Reader / Extensions, 2, 3 / Endorsed Forks, 2", e.description)
+        assertEquals("Manga Reader|Extensions, 2, 3|Endorsed Forks, 2", e.tags)
+        assertEquals(
+            listOf(
+                LinkRow("Extensions", "https://e/1", 0),
+                LinkRow("2", "https://e/2", 0),
+                LinkRow("3", "https://e/3", 0),
+                LinkRow("Endorsed Forks", "https://f/1", 0),
+                LinkRow("2", "https://f/2", 1),
+                LinkRow("Avoid Fakes", "https://mihon.app/news"),
+                LinkRow("Discord", "https://discord.gg/mihon"),
+            ),
+            e.extraLinks,
+        )
+    }
+
+    @Test
+    fun namedLinkInsideASentenceIsKept() {
+        val e = parseLine("* [Kuwo](https://kuwo.cn/) - MP3 / Use [Translator](https://t/) / Translator Notes").entries.single()
+        assertEquals("MP3 / Use Translator / Translator Notes", e.description)
+        assertEquals(listOf(Triple("Translator", "https://t/", 0)), inText(e))
+    }
+
+    @Test
+    fun linkFollowedByTextIsKept() {
+        val e = parseLine("* [Host](https://h/) - Lite Version / 20GB / [Lite Version](https://h/lite) (500MB, No Signup)").entries.single()
+        assertEquals("Lite Version / 20GB / Lite Version (500MB, No Signup)", e.description)
+        assertEquals(listOf(Triple("Lite Version", "https://h/lite", 1)), inText(e))
+    }
+
+    @Test
+    fun everySiteOfTheLineGetsTheDescriptionLinks() {
+        val line = "* [Continuum](https://c/), [RedReader](https://r/) - Reddit Clients / Follow the [Guide](https://g/) / [GitHub](https://github.com/x)"
+        val entries = parseLine(line).entries
+        assertEquals(listOf("Continuum", "RedReader"), entries.map { it.name })
+        assertEquals(listOf(LinkRow("Guide", "https://g/", 0), LinkRow("GitHub", "https://github.com/x")), entries[0].extraLinks)
+        assertEquals(listOf(LinkRow("Guide", "https://g/", 0)), entries[1].extraLinks)
+    }
+
+    @Test
+    fun namedLinkNextToASocialLinkIsKept() {
+        val e = parseLine("* [Site](https://s/) - Free / [Guide](https://g/), [Discord](https://d/)").entries.single()
+        assertEquals("Free / Guide", e.description)
+        assertEquals(listOf(LinkRow("Discord", "https://d/"), LinkRow("Guide", "https://g/", 0)), e.extraLinks)
+    }
 }

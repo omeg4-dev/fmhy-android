@@ -17,4 +17,6 @@ data class SyncState(
     val source: String = "primary",
     val files: Map<String, FileState> = emptyMap(),
     val version: Long = 0L,
+    /** [io.github.omeg4dev.fmhy.data.parse.FmhyParser.PARSER_VERSION] the stored pages were read with; 0 = before 1.5.4. */
+    val parserVersion: Int = 0,
 )

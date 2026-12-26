@@ -17,7 +17,8 @@ import kotlinx.serialization.encodeToString
         val inserted: List<EntryRow>,
         val updated: List<Pair<Entry, EntryRow>>,
         val starredOldEntries: List<Entry>, // old entries where tier goes 0 -> >= 1
-        val lineOnlyUpdated: List<Pair<Entry, EntryRow>> = emptyList(),
+        /** Moved lines, and description links read for the first time: saved, but not a change to show anyone. */
+        val silentlyUpdated: List<Pair<Entry, EntryRow>> = emptyList(),
     )
 
 internal data class SectionDiffs(
@@ -28,7 +29,11 @@ internal data class SectionDiffs(
     val changedHeadingsOrNotes: Boolean,
 )
 
-internal suspend fun FmhySync.computeSectionDiffs(parsedSections: List<ParsedSection>): SectionDiffs {
+/** [parserUpgraded]: the stored rows come from an older parser, so links inside descriptions are not news. */
+internal suspend fun FmhySync.computeSectionDiffs(
+    parsedSections: List<ParsedSection>,
+    parserUpgraded: Boolean = false,
+): SectionDiffs {
     var totalAdded = 0
     var totalRemoved = 0
     var totalUpdated = 0
@@ -45,7 +50,7 @@ internal suspend fun FmhySync.computeSectionDiffs(parsedSections: List<ParsedSec
         val vanished = existingEntries.values.filter { it.id !in newEntriesById }
         val inserted = newEntries.filter { it.id !in existingEntries }
         val toUpdate = mutableListOf<Pair<Entry, EntryRow>>()
-        val lineOnlyUpdate = mutableListOf<Pair<Entry, EntryRow>>()
+        val silentUpdate = mutableListOf<Pair<Entry, EntryRow>>()
         val starred = mutableListOf<Entry>()
 
         for (newRow in newEntries) {
@@ -54,6 +59,11 @@ internal suspend fun FmhySync.computeSectionDiffs(parsedSections: List<ParsedSec
             val oldMirrorsJson = json.encodeToString(old.mirrors)
             val newExtraJson = json.encodeToString(newRow.extraLinks)
             val oldExtraJson = json.encodeToString(old.extraLinks)
+            val extraChanged = oldExtraJson != newExtraJson
+            val extraEdited = extraChanged && (
+                !parserUpgraded ||
+                    oldExtraJson != json.encodeToString(newRow.extraLinks.filter { it.desc == null })
+                )
             val oldTagsStr = old.tags.joinToString("|")
 
             val changed = old.headingId != newRow.headingId ||
@@ -69,17 +79,15 @@ internal suspend fun FmhySync.computeSectionDiffs(parsedSections: List<ParsedSec
                 old.isInlineMore != newRow.isInlineMore ||
                 old.isBase64 != newRow.isBase64 ||
                 oldMirrorsJson != newMirrorsJson ||
-                oldExtraJson != newExtraJson
-
-            val lineChanged = old.line != newRow.line
+                extraEdited
 
             if (changed) {
                 toUpdate.add(old to newRow)
                 if (old.tier.value == 0 && newRow.tier >= 1) {
                     starred.add(old)
                 }
-            } else if (lineChanged) {
-                lineOnlyUpdate.add(old to newRow)
+            } else if (old.line != newRow.line || extraChanged) {
+                silentUpdate.add(old to newRow)
             }
         }
 
@@ -90,7 +98,7 @@ internal suspend fun FmhySync.computeSectionDiffs(parsedSections: List<ParsedSec
             changedHeadingsOrNotes = true
         }
 
-        sectionDiffs.add(EntryDiff(secId, vanished, inserted, toUpdate, starred, lineOnlyUpdate))
+        sectionDiffs.add(EntryDiff(secId, vanished, inserted, toUpdate, starred, silentUpdate))
     }
     return SectionDiffs(sectionDiffs, totalAdded, totalRemoved, totalUpdated, changedHeadingsOrNotes)
 }
@@ -282,12 +290,13 @@ internal fun FmhySync.applySectionDiffs(
             }
         }
 
-        // Line-only updated entries: update line silently without recording change or updating last_changed
-        if (diff.lineOnlyUpdated.isNotEmpty()) {
-            conn.prepare("UPDATE entries SET line = ? WHERE id = ?").use { stmt ->
-                for ((_, row) in diff.lineOnlyUpdated) {
+        // Silently updated entries: no change recorded, last_changed stays
+        if (diff.silentlyUpdated.isNotEmpty()) {
+            conn.prepare("UPDATE entries SET line = ?, extra_links = ? WHERE id = ?").use { stmt ->
+                for ((_, row) in diff.silentlyUpdated) {
                     stmt.bindLong(1, row.line.toLong())
-                    stmt.bindText(2, row.id)
+                    stmt.bindText(2, json.encodeToString(row.extraLinks))
+                    stmt.bindText(3, row.id)
                     stmt.step()
                     stmt.reset()
                 }
@@ -310,6 +319,7 @@ internal fun classifyChanges(
     absentSections: List<Section>,
     absentSectionEntries: Map<Section, List<Entry>>,
     sectionDiffs: List<EntryDiff>,
+    parserUpgraded: Boolean = false,
 ): List<SyncChange> {
     val allRemoved = mutableListOf<Entry>()
     for (absent in absentSections) {
@@ -456,7 +466,7 @@ internal fun classifyChanges(
                 row.url,
                 row.description,
                 row.tier,
-                row.extraLinks.map { it.label to it.url }
+                row.extraLinks.filter { !parserUpgraded || it.desc == null }.map { it.label to it.url }
             )
             val lineDiff = ChangeClassifier.classify(oldLine, newLine)
             for (k in lineDiff.kinds) {

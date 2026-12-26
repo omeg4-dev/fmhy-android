@@ -59,7 +59,8 @@ data class JsonEntry(
 @Serializable
 data class JsonLink(
     val label: String,
-    val url: String
+    val url: String,
+    val desc: Int? = null,
 )
 
 @Serializable
@@ -271,7 +272,7 @@ class ParityTest {
                     secMismatches.add("${sec.id} / ${act.ord} / entry.mirrors: expected ${exp.mirrors} got $actMirrors")
                 }
 
-                val actExtra = act.extraLinks.map { JsonLink(it.label, it.url) }
+                val actExtra = act.extraLinks.map { JsonLink(it.label, it.url, it.desc) }
                 if (actExtra != exp.extra_links) {
                     secMismatches.add("${sec.id} / ${act.ord} / entry.extraLinks: expected ${exp.extra_links} got $actExtra")
                 }

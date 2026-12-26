@@ -313,19 +313,7 @@ internal fun WebsiteEntryContent(
                     }
                     is WebSegment.Description -> {
                         val baseDesc = parseHighlight(seg.text, highlightColor = onPrimaryContainer, background = primaryContainer)
-                            .withInlineCode(primaryColor)
-                        val platformSpans = findPlatformSpans(baseDesc.text)
-                        var cursor = 0
-                        for ((range, platform, word) in platformSpans) {
-                            if (range.first > cursor) {
-                                append(baseDesc.subSequence(cursor, range.first))
-                            }
-                            appendInlineContent("platform:${platform.name}", alternateText = inlineAltText(word, "Platform"))
-                            cursor = range.last + 1
-                        }
-                        if (cursor < baseDesc.length) {
-                            append(baseDesc.subSequence(cursor, baseDesc.length))
-                        }
+                        append(descriptionWithLinks(baseDesc, entry.extraLinks, primaryColor, inlineMap, onOpenUrl))
                     }
                     is WebSegment.Link -> {
                         withLink(

@@ -164,25 +164,15 @@ fun EntryRow(
             parseHighlight(descHl, hlColor, hlBackground)
         } else {
             AnnotatedString(entry.description)
-        }.withInlineCode(primaryColor)
+        }
 
-        val platformSpans = findPlatformSpans(baseDesc.text)
+        val inlineMap = mutableMapOf<String, InlineTextContent>()
         val annotated = buildAnnotatedString {
-            var cursor = 0
-            for ((range, platform, word) in platformSpans) {
-                if (range.first > cursor) {
-                    append(baseDesc.subSequence(cursor, range.first))
-                }
-                appendInlineContent("platform:${platform.name}", alternateText = inlineAltText(word, "Platform"))
-                cursor = range.last + 1
-            }
-            if (cursor < baseDesc.length) {
-                append(baseDesc.subSequence(cursor, baseDesc.length))
-            }
+            append(descriptionWithLinks(baseDesc, entry.extraLinks, primaryColor, inlineMap, onOpenUrl))
 
-            val (socialLinks, otherLinks) = entry.extraLinks.withIndex().partition {
-                linkIconFor(it.value) != null
-            }
+            val (socialLinks, otherLinks) = entry.extraLinks.withIndex()
+                .filter { it.value.desc == null }
+                .partition { linkIconFor(it.value) != null }
 
             for ((_, link) in otherLinks) {
                 if (length > 0) {
@@ -212,7 +202,6 @@ fun EntryRow(
             }
         }
 
-        val inlineMap = mutableMapOf<String, InlineTextContent>()
         for (p in Platform.entries) {
             inlineMap["platform:${p.name}"] = InlineTextContent(
                 Placeholder(1.15.em, 1.15.em, PlaceholderVerticalAlign.TextCenter)
@@ -227,6 +216,7 @@ fun EntryRow(
         }
 
         for ((index, link) in entry.extraLinks.withIndex()) {
+            if (link.desc != null) continue
             val iconRes = linkIconFor(link) ?: continue
             inlineMap["link:$index"] = InlineTextContent(
                 Placeholder(1.5.em, 1.5.em, PlaceholderVerticalAlign.TextCenter)
@@ -423,7 +413,7 @@ fun EntryRow(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             inlineContent = inlineContent,
-                            maxLines = if (entry.extraLinks.isNotEmpty()) 3 else 2,
+                            maxLines = if (entry.extraLinks.any { it.desc == null }) 3 else 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     } else if (isCrossLink) {

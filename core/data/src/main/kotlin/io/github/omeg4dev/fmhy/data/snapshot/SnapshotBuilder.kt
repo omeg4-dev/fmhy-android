@@ -427,7 +427,8 @@ object SnapshotBuilder {
             lastSuccess = now,
             source = "bundled",
             files = fileStates,
-            version = 1L
+            version = 1L,
+            parserVersion = FmhyParser.PARSER_VERSION,
         )
 
         val stateFile = File(outDir, "snapshot-state.json")

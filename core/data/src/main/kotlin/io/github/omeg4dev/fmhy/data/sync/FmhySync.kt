@@ -282,6 +282,9 @@ open class FmhySync(
             val validSectionIds = validSections.map { it.first.id }.toSet()
             val absentSections = existingSections.values.filter { it.id !in validSectionIds }
 
+            // A newer parser reads more out of the same pages: parse them all once, changed or not.
+            val parserUpgraded = state.parserVersion < FmhyParser.PARSER_VERSION
+
             // Determine which sections need re-parsing
             val sectionsToParse = mutableListOf<Pair<SectionInfo, String>>() // SectionInfo to markdown body
             val updatedFileStates = mutableMapOf<String, FileState>()
@@ -328,7 +331,7 @@ open class FmhySync(
                 val titleOrOrdChanged = existingSec != null &&
                     (existingSec.title != sec.title || existingSec.ord != sec.ord)
 
-                val needsParse = fileChanged || rentryChanged || isNew || titleOrOrdChanged
+                val needsParse = fileChanged || rentryChanged || isNew || titleOrOrdChanged || parserUpgraded
                 if (needsParse) {
                     sectionsToParse.add(sec to body)
                 }
@@ -399,7 +402,7 @@ open class FmhySync(
 
             // 7. Apply all changes in ONE DatasetStore transaction
             // Before taking transaction lock: diff entries per section
-            val diffResult = computeSectionDiffs(parsedSections)
+            val diffResult = computeSectionDiffs(parsedSections, parserUpgraded)
             val totalAdded = diffResult.totalAdded
             var totalRemoved = diffResult.totalRemoved
             val totalUpdated = diffResult.totalUpdated
@@ -411,6 +414,9 @@ open class FmhySync(
                 val absentEntries = absentSectionEntries[absent] ?: emptyList()
                 totalRemoved += absentEntries.size
             }
+
+            // A page that failed to parse keeps the old version, so the next sync tries again even if it is unchanged.
+            val parserVersion = if (failedSections.isEmpty()) FmhyParser.PARSER_VERSION else state.parserVersion
 
             val hasStructuralChanges = parsedSections.isNotEmpty() ||
                 absentSections.isNotEmpty() ||
@@ -465,7 +471,7 @@ open class FmhySync(
                     conn.execSQL("DELETE FROM critical_notes WHERE id NOT IN (SELECT DISTINCT note_id FROM note_links);")
 
                     // C. Record changes into `changes` table per §3 & §4.3
-                    val allChanges = classifyChanges(absentSections, absentSectionEntries, sectionDiffs)
+                    val allChanges = classifyChanges(absentSections, absentSectionEntries, sectionDiffs, parserUpgraded)
                     // Bundled snapshot / empty store: entries known at install are not "new".
                     val changesToRecord = if (baseline) {
                         allChanges.filter { it.kind != ChangeKind.ADDED.value }
@@ -512,6 +518,7 @@ open class FmhySync(
                     source = sourceHost,
                     files = updatedFileStates,
                     version = newVersion,
+                    parserVersion = parserVersion,
                 )
                 saveState(newState)
 
@@ -532,6 +539,7 @@ open class FmhySync(
                     source = sourceHost,
                     files = updatedFileStates,
                     version = store.version(),
+                    parserVersion = parserVersion,
                 )
                 saveState(newState)
 

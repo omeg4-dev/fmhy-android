@@ -22,10 +22,12 @@ data class HeadingRow(
     val ord: Int
 )
 
+/** [desc]: see [io.github.omeg4dev.fmhy.data.model.Link.desc]. Both classes must serialize to the same JSON. */
 @Serializable
 data class LinkRow(
     val label: String,
-    val url: String
+    val url: String,
+    val desc: Int? = null,
 )
 
 @Serializable

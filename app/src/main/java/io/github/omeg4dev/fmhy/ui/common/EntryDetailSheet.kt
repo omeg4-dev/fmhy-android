@@ -169,9 +169,10 @@ fun EntryDetailBottomSheet(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     )
-                    entry.extraLinks.forEach { extra ->
+                    val names = remember(entry.extraLinks) { extraLinkNames(entry.extraLinks) }
+                    entry.extraLinks.forEachIndexed { index, extra ->
                         ExtraLinkItem(
-                            headline = extra.label,
+                            headline = names[index],
                             url = extra.url,
                             onOpenUrl = onOpenUrl,
                         )
@@ -300,7 +301,7 @@ fun EntryDetailBottomSheet(
 
                 // Every site's own links (e.g. uBO Lite's Note), each once; an alternative's are tagged with its name.
                 val sharedExtras = allSites
-                    .flatMap { site -> site.extraLinks.map { site to it } }
+                    .flatMap { site -> site.extraLinks.zip(extraLinkNames(site.extraLinks)) { link, name -> Triple(site, link, name) } }
                     .distinctBy { (_, link) -> link.url }
                 if (sharedExtras.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
@@ -310,9 +311,9 @@ fun EntryDetailBottomSheet(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     )
-                    sharedExtras.forEach { (site, extra) ->
+                    sharedExtras.forEach { (site, extra, name) ->
                         ExtraLinkItem(
-                            headline = if (site === entry) extra.label else "${extra.label} · ${site.name}",
+                            headline = if (site === entry) name else "$name · ${site.name}",
                             url = extra.url,
                             onOpenUrl = onOpenUrl,
                         )

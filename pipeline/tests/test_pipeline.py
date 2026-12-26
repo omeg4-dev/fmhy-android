@@ -322,6 +322,42 @@ class TestParseFixtures:
         drawdb = next(e for e in entries if e.name == "DrawDB")
         assert any(l["label"] == "Discord" for l in drawdb.extra_links)
 
+    # BUG-41: links inside the description text are kept, with the occurrence of their label in it.
+    @pytest.mark.parametrize("line, description, per_entry", [
+        (  # number groups, two on one line (Mihon)
+            "* ⭐ **[Mihon](https://mihon.app/)** - Manga Reader / [Extensions](https://e/1), [2](https://e/2), [3](https://e/3) / "
+            "[Endorsed Forks](https://f/1), [2](https://f/2) / [Avoid Fakes](https://mihon.app/news) / [Discord](https://discord.gg/mihon)",
+            "Manga Reader / Extensions, 2, 3 / Endorsed Forks, 2",
+            [[("Extensions", "https://e/1", 0), ("2", "https://e/2", 0), ("3", "https://e/3", 0),
+              ("Endorsed Forks", "https://f/1", 0), ("2", "https://f/2", 1),
+              ("Avoid Fakes", "https://mihon.app/news", None), ("Discord", "https://discord.gg/mihon", None)]],
+        ),
+        (  # named link inside a sentence
+            "* [Kuwo](https://kuwo.cn/) - MP3 / Use [Translator](https://t/) / Translator Notes",
+            "MP3 / Use Translator / Translator Notes",
+            [[("Translator", "https://t/", 0)]],
+        ),
+        (  # text after the link, label also appears earlier
+            "* [Host](https://h/) - Lite Version / 20GB / [Lite Version](https://h/lite) (500MB, No Signup)",
+            "Lite Version / 20GB / Lite Version (500MB, No Signup)",
+            [[("Lite Version", "https://h/lite", 1)]],
+        ),
+        (  # several sites on one line: each gets the links in the text, only the first gets the rest
+            "* [Continuum](https://c/), [RedReader](https://r/) - Reddit Clients / Follow the [Guide](https://g/) / [GitHub](https://github.com/x)",
+            "Reddit Clients / Follow the Guide",
+            [[("Guide", "https://g/", 0), ("GitHub", "https://github.com/x", None)], [("Guide", "https://g/", 0)]],
+        ),
+        (  # next to a social link
+            "* [Site](https://s/) - Free / [Guide](https://g/), [Discord](https://d/)",
+            "Free / Guide",
+            [[("Discord", "https://d/", None), ("Guide", "https://g/", 0)]],
+        ),
+    ])
+    def test_description_links_are_kept(self, line, description, per_entry):
+        entries, _ = _parse_line(line)
+        assert [e.description for e in entries] == [description] * len(per_entry)
+        assert [[(l["label"], l["url"], l.get("desc")) for l in e.extra_links] for e in entries] == per_entry
+
     def test_fixture6_steamunlocked_parsed(self):
         line = "* SteamUnlocked - [IGG / NosTeam uploads](https://i.ibb.co/VgW2ymY/YUnRNpN.png) + very slow file host"
         entries, notes = _parse_line(line)
