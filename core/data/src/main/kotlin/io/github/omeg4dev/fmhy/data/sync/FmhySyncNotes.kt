@@ -5,7 +5,6 @@ import io.github.omeg4dev.fmhy.data.linkedNoteIdsImpl
 import io.github.omeg4dev.fmhy.data.storedCriticalNotesImpl
 import io.github.omeg4dev.fmhy.data.parse.CriticalNoteRow
 import io.github.omeg4dev.fmhy.data.parse.CriticalNotes
-import io.github.omeg4dev.fmhy.data.parse.ParsedSection
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.async
@@ -24,19 +23,19 @@ internal data class NotesSyncResult(
 @Suppress("TooGenericExceptionCaught")
 internal suspend fun FmhySync.syncNotesPhase(
     state: SyncState,
-    parsedSections: List<ParsedSection>,
+    parsedNoteIds: List<String>,
     now: Long,
     primarySuccessCount: AtomicInteger,
     fallbackSuccessCount: AtomicInteger,
 ): NotesSyncResult {
     return try {
-        syncNotesPhaseInternal(state, parsedSections, now, primarySuccessCount, fallbackSuccessCount)
+        syncNotesPhaseInternal(state, parsedNoteIds, now, primarySuccessCount, fallbackSuccessCount)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         log("FmhySync: critical notes sync failed: ${e.message}")
         val candidateIds = try {
-            store.linkedNoteIdsImpl() + parsedSections.flatMap { it.noteLinks }.map { it.noteId }
+            store.linkedNoteIdsImpl() + parsedNoteIds
         } catch (_: Exception) {
             emptySet()
         }
@@ -54,14 +53,13 @@ internal suspend fun FmhySync.syncNotesPhase(
 
 private suspend fun FmhySync.syncNotesPhaseInternal(
     state: SyncState,
-    parsedSections: List<ParsedSection>,
+    parsedNoteIds: List<String>,
     now: Long,
     primarySuccessCount: AtomicInteger,
     fallbackSuccessCount: AtomicInteger,
 ): NotesSyncResult {
     val linkedInStore = store.linkedNoteIdsImpl()
-    val linkedInParsed = parsedSections.flatMap { it.noteLinks }.map { it.noteId }
-    val candidateNoteIds = (linkedInStore + linkedInParsed).toSet()
+    val candidateNoteIds = (linkedInStore + parsedNoteIds).toSet()
 
     if (candidateNoteIds.isEmpty()) {
         val storedNotes = store.storedCriticalNotesImpl()

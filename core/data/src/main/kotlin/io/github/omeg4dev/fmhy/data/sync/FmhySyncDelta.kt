@@ -6,101 +6,91 @@ import io.github.omeg4dev.fmhy.data.model.ChangeKind
 import io.github.omeg4dev.fmhy.data.model.Entry
 import io.github.omeg4dev.fmhy.data.model.Section
 import io.github.omeg4dev.fmhy.data.parse.EntryRow
+import io.github.omeg4dev.fmhy.data.parse.HeadingRow
 import io.github.omeg4dev.fmhy.data.parse.NoteLinkRow
+import io.github.omeg4dev.fmhy.data.parse.NoteRow
 import io.github.omeg4dev.fmhy.data.parse.ParsedSection
 import io.github.omeg4dev.fmhy.data.tracker.ChangeClassifier
 import kotlinx.serialization.encodeToString
 
-    internal data class EntryDiff(
-        val sectionId: String,
-        val vanished: List<Entry>,
-        val inserted: List<EntryRow>,
-        val updated: List<Pair<Entry, EntryRow>>,
-        val starredOldEntries: List<Entry>, // old entries where tier goes 0 -> >= 1
-        /** Moved lines, and description links read for the first time: saved, but not a change to show anyone. */
-        val silentlyUpdated: List<Pair<Entry, EntryRow>> = emptyList(),
-    )
-
-internal data class SectionDiffs(
-    val sectionDiffs: List<EntryDiff>,
-    val totalAdded: Int,
-    val totalRemoved: Int,
-    val totalUpdated: Int,
-    val changedHeadingsOrNotes: Boolean,
+/**
+ * What one page changes. Nothing else of the parsed page is kept: after a few weeks every page differs from the bundled
+ * copy, and the old and new rows of all pages together did not fit into the memory of small phones.
+ */
+internal class EntryDiff(
+    val sectionId: String,
+    val headings: List<HeadingRow>,
+    val notes: List<NoteRow>,
+    val noteLinks: List<NoteLinkRow>,
+    val vanished: List<Entry>,
+    val inserted: List<EntryRow>,
+    val updated: List<Pair<Entry, EntryRow>>,
+    /** Only their place in the section changed: one new entry at the top moves every row below it. */
+    val moved: List<PlaceUpdate>,
+    /** Only their line changed, or description links were read for the first time: saved, but not a change to show anyone. */
+    val silentlyUpdated: List<PlaceUpdate>,
 )
 
+/** [extraLinksJson] is null when the stored links stay. */
+internal class PlaceUpdate(val id: String, val ord: Int, val line: Int, val extraLinksJson: String?)
+
 /** [parserUpgraded]: the stored rows come from an older parser, so links inside descriptions are not news. */
-internal suspend fun FmhySync.computeSectionDiffs(
-    parsedSections: List<ParsedSection>,
-    parserUpgraded: Boolean = false,
-): SectionDiffs {
-    var totalAdded = 0
-    var totalRemoved = 0
-    var totalUpdated = 0
-    var changedHeadingsOrNotes = false
+internal suspend fun FmhySync.diffSection(parsed: ParsedSection, parserUpgraded: Boolean = false): EntryDiff {
+    val secId = parsed.section.id
+    val existingEntries = store.entriesForSection(secId).associateBy { it.id }
+    val newEntries = parsed.entries
+    val newIds = newEntries.mapTo(HashSet()) { it.id }
 
-    val sectionDiffs = mutableListOf<EntryDiff>()
+    val updated = mutableListOf<Pair<Entry, EntryRow>>()
+    val moved = mutableListOf<PlaceUpdate>()
+    val silent = mutableListOf<PlaceUpdate>()
 
-    for (parsedSec in parsedSections) {
-        val secId = parsedSec.section.id
-        val existingEntries = store.entriesForSection(secId).associateBy { it.id }
-        val newEntries = parsedSec.entries
-        val newEntriesById = newEntries.associateBy { it.id }
+    for (newRow in newEntries) {
+        val old = existingEntries[newRow.id] ?: continue
+        val newMirrorsJson = json.encodeToString(newRow.mirrors)
+        val oldMirrorsJson = json.encodeToString(old.mirrors)
+        val newExtraJson = json.encodeToString(newRow.extraLinks)
+        val oldExtraJson = json.encodeToString(old.extraLinks)
+        val extraChanged = oldExtraJson != newExtraJson
+        val extraEdited = extraChanged && (
+            !parserUpgraded ||
+                oldExtraJson != json.encodeToString(newRow.extraLinks.filter { it.desc == null })
+            )
+        val oldTagsStr = old.tags.joinToString("|")
 
-        val vanished = existingEntries.values.filter { it.id !in newEntriesById }
-        val inserted = newEntries.filter { it.id !in existingEntries }
-        val toUpdate = mutableListOf<Pair<Entry, EntryRow>>()
-        val silentUpdate = mutableListOf<Pair<Entry, EntryRow>>()
-        val starred = mutableListOf<Entry>()
+        val contentChanged = old.headingId != newRow.headingId ||
+            old.name != newRow.name ||
+            old.url != newRow.url ||
+            old.originalUrl != newRow.originalUrl ||
+            old.description != newRow.description ||
+            oldTagsStr != newRow.tags ||
+            old.headingPath != newRow.headingPath ||
+            old.tier.value != newRow.tier ||
+            old.kind.value != newRow.kind ||
+            old.isInlineMore != newRow.isInlineMore ||
+            old.isBase64 != newRow.isBase64 ||
+            oldMirrorsJson != newMirrorsJson ||
+            extraEdited
 
-        for (newRow in newEntries) {
-            val old = existingEntries[newRow.id] ?: continue
-            val newMirrorsJson = json.encodeToString(newRow.mirrors)
-            val oldMirrorsJson = json.encodeToString(old.mirrors)
-            val newExtraJson = json.encodeToString(newRow.extraLinks)
-            val oldExtraJson = json.encodeToString(old.extraLinks)
-            val extraChanged = oldExtraJson != newExtraJson
-            val extraEdited = extraChanged && (
-                !parserUpgraded ||
-                    oldExtraJson != json.encodeToString(newRow.extraLinks.filter { it.desc == null })
-                )
-            val oldTagsStr = old.tags.joinToString("|")
-
-            val changed = old.headingId != newRow.headingId ||
-                old.ord != newRow.ord ||
-                old.name != newRow.name ||
-                old.url != newRow.url ||
-                old.originalUrl != newRow.originalUrl ||
-                old.description != newRow.description ||
-                oldTagsStr != newRow.tags ||
-                old.headingPath != newRow.headingPath ||
-                old.tier.value != newRow.tier ||
-                old.kind.value != newRow.kind ||
-                old.isInlineMore != newRow.isInlineMore ||
-                old.isBase64 != newRow.isBase64 ||
-                oldMirrorsJson != newMirrorsJson ||
-                extraEdited
-
-            if (changed) {
-                toUpdate.add(old to newRow)
-                if (old.tier.value == 0 && newRow.tier >= 1) {
-                    starred.add(old)
-                }
-            } else if (old.line != newRow.line || extraChanged) {
-                silentUpdate.add(old to newRow)
-            }
+        if (contentChanged) {
+            updated.add(old to newRow)
+        } else if (old.ord != newRow.ord || old.line != newRow.line || extraChanged) {
+            val place = PlaceUpdate(newRow.id, newRow.ord, newRow.line, newExtraJson.takeIf { extraChanged })
+            if (old.ord != newRow.ord) moved.add(place) else silent.add(place)
         }
-
-        totalAdded += inserted.size
-        totalRemoved += vanished.size
-        totalUpdated += toUpdate.size
-        if (parsedSec.headings.isNotEmpty() || parsedSec.notes.isNotEmpty()) {
-            changedHeadingsOrNotes = true
-        }
-
-        sectionDiffs.add(EntryDiff(secId, vanished, inserted, toUpdate, starred, silentUpdate))
     }
-    return SectionDiffs(sectionDiffs, totalAdded, totalRemoved, totalUpdated, changedHeadingsOrNotes)
+
+    return EntryDiff(
+        sectionId = secId,
+        headings = parsed.headings,
+        notes = parsed.notes,
+        noteLinks = parsed.noteLinks,
+        vanished = existingEntries.values.filter { it.id !in newIds },
+        inserted = newEntries.filter { it.id !in existingEntries },
+        updated = updated,
+        moved = moved,
+        silentlyUpdated = silent,
+    )
 }
 
 internal fun applyAbsentSections(conn: SQLiteConnection, absentSections: List<Section>) {
@@ -131,17 +121,14 @@ internal fun applyAbsentSections(conn: SQLiteConnection, absentSections: List<Se
 
 internal fun FmhySync.applySectionDiffs(
     conn: SQLiteConnection,
-    parsedSections: List<ParsedSection>,
     sectionDiffs: List<EntryDiff>,
     startNum: Long,
     now: Long,
 ): Long {
     var nextNum = startNum
     // B. Per changed section
-    val parsedMap = parsedSections.associateBy { it.section.id }
     for (diff in sectionDiffs) {
         val secId = diff.sectionId
-        val parsedSec = parsedMap[secId] ?: continue
 
         // Replace headings
         conn.prepare("DELETE FROM headings WHERE section_id = ?").use { stmt ->
@@ -150,7 +137,7 @@ internal fun FmhySync.applySectionDiffs(
         }
         val sqlHeading = "INSERT INTO headings (id, section_id, parent_id, level, title, anchor, ord) VALUES (?, ?, ?, ?, ?, ?, ?)"
         conn.prepare(sqlHeading).use { stmt ->
-            for (h in parsedSec.headings) {
+            for (h in diff.headings) {
                 stmt.bindText(1, h.id)
                 stmt.bindText(2, h.sectionId)
                 if (h.parentId != null) stmt.bindText(3, h.parentId) else stmt.bindNull(3)
@@ -170,7 +157,7 @@ internal fun FmhySync.applySectionDiffs(
         }
         val sqlNote = "INSERT INTO notes (id, section_id, heading_id, ord, text_md) VALUES (?, ?, ?, ?, ?)"
         conn.prepare(sqlNote).use { stmt ->
-            for (n in parsedSec.notes) {
+            for (n in diff.notes) {
                 stmt.bindText(1, n.id)
                 stmt.bindText(2, n.sectionId)
                 if (n.headingId != null) stmt.bindText(3, n.headingId) else stmt.bindNull(3)
@@ -188,7 +175,7 @@ internal fun FmhySync.applySectionDiffs(
         }
         val sqlNoteLinks = "INSERT INTO note_links (entry_id, note_id, section_id, line, ord) VALUES (?, ?, ?, ?, ?)"
         conn.prepare(sqlNoteLinks).use { stmt ->
-            for (nl in parsedSec.noteLinks) {
+            for (nl in diff.noteLinks) {
                 stmt.bindText(1, nl.entryId)
                 stmt.bindText(2, nl.noteId)
                 stmt.bindText(3, nl.sectionId)
@@ -290,16 +277,34 @@ internal fun FmhySync.applySectionDiffs(
             }
         }
 
+        // Moved entries: same fields as above, but only the place can differ
+        val sqlMove = """
+            UPDATE entries SET
+                ord = ?, line = ?, extra_links = COALESCE(?, extra_links), last_changed = ?,
+                starred_at = CASE WHEN tier >= 1 THEN COALESCE(starred_at, ?) END
+            WHERE id = ?
+        """.trimIndent()
+        conn.prepare(sqlMove).use { stmt ->
+            for (place in diff.moved) {
+                stmt.bindLong(1, place.ord.toLong())
+                stmt.bindLong(2, place.line.toLong())
+                if (place.extraLinksJson != null) stmt.bindText(3, place.extraLinksJson) else stmt.bindNull(3)
+                stmt.bindLong(4, now)
+                stmt.bindLong(5, now)
+                stmt.bindText(6, place.id)
+                stmt.step()
+                stmt.reset()
+            }
+        }
+
         // Silently updated entries: no change recorded, last_changed stays
-        if (diff.silentlyUpdated.isNotEmpty()) {
-            conn.prepare("UPDATE entries SET line = ?, extra_links = ? WHERE id = ?").use { stmt ->
-                for ((_, row) in diff.silentlyUpdated) {
-                    stmt.bindLong(1, row.line.toLong())
-                    stmt.bindText(2, json.encodeToString(row.extraLinks))
-                    stmt.bindText(3, row.id)
-                    stmt.step()
-                    stmt.reset()
-                }
+        conn.prepare("UPDATE entries SET line = ?, extra_links = COALESCE(?, extra_links) WHERE id = ?").use { stmt ->
+            for (place in diff.silentlyUpdated) {
+                stmt.bindLong(1, place.line.toLong())
+                if (place.extraLinksJson != null) stmt.bindText(2, place.extraLinksJson) else stmt.bindNull(2)
+                stmt.bindText(3, place.id)
+                stmt.step()
+                stmt.reset()
             }
         }
     }

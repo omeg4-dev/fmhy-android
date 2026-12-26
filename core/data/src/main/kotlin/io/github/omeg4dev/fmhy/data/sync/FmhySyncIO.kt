@@ -16,7 +16,7 @@ internal fun sanitizePath(path: String): String =
     path.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
 
 internal sealed interface FetchResult {
-    data class NotModified(val path: String, val etag: String?, val host: String) : FetchResult
+    data class NotModified(val path: String, val etag: String?, val host: String) : FetchResult, PageFetch
     data class Content(
         val path: String,
         val body: String,
@@ -24,8 +24,13 @@ internal sealed interface FetchResult {
         val sha256: String,
         val host: String,
     ) : FetchResult
-    data class NotFound(val path: String) : FetchResult
-    data class Error(val path: String, val message: String) : FetchResult
+    data class NotFound(val path: String) : FetchResult, PageFetch
+    data class Error(val path: String, val message: String) : FetchResult, PageFetch
+}
+
+/** Result for a wiki page. A downloaded page is only in the raw folder: the text of all pages is too much to hold at once. */
+internal sealed interface PageFetch {
+    data class Saved(val etag: String?, val sha256: String) : PageFetch
 }
 
 internal fun FmhySync.fetchFile(
@@ -406,7 +411,7 @@ internal suspend fun FmhySync.fetchSectionFiles(
     primarySuccessCount: AtomicInteger,
     fallbackSuccessCount: AtomicInteger,
     onFileDone: (done: Int, bytes: Long) -> Unit = { _, _ -> },
-): List<Pair<SectionInfo, FetchResult>> {
+): List<Pair<SectionInfo, PageFetch>> {
     val doneCounter = AtomicInteger(0)
     val byteSum = AtomicLong(0L)
     val lock = Any()
@@ -433,7 +438,12 @@ internal suspend fun FmhySync.fetchSectionFiles(
                     val b = byteSum.get()
                     onFileDone(d, b)
                 }
-                sec to res
+                sec to when (res) {
+                    is FetchResult.Content -> PageFetch.Saved(res.etag, res.sha256)
+                    is FetchResult.NotModified -> res
+                    is FetchResult.NotFound -> res
+                    is FetchResult.Error -> res
+                }
             }
         }.awaitAll()
     }

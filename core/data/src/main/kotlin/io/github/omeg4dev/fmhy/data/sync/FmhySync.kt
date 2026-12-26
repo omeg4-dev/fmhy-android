@@ -24,6 +24,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -34,6 +36,9 @@ private const val GUARD_MIN_KEPT = 0.7
 /** The guards only apply to real datasets, not to tiny fixtures. */
 private const val GUARD_MIN_ENTRIES = 200
 private const val GUARD_MIN_SECTIONS = 6
+
+/** Pages parsed at the same time. Each holds its old and new rows, so more of them need more memory. */
+private const val PARSE_PARALLELISM = 2
 
 /** Buffer for unpacking the bundled snapshot (gzip default is 512 bytes). */
 private const val COPY_BUFFER_BYTES = 256 * 1024
@@ -263,7 +268,7 @@ open class FmhySync(
                 return@withContext SyncResult.Failed(firstErr, took)
             }
 
-            val validSections = mutableListOf<Pair<SectionInfo, FetchResult>>()
+            val validSections = mutableListOf<Pair<SectionInfo, PageFetch>>()
             for ((sec, res) in sectionFetches) {
                 if (res is FetchResult.NotFound) {
                     // 404 -> section absent
@@ -286,7 +291,7 @@ open class FmhySync(
             val parserUpgraded = state.parserVersion < FmhyParser.PARSER_VERSION
 
             // Determine which sections need re-parsing
-            val sectionsToParse = mutableListOf<Pair<SectionInfo, String>>() // SectionInfo to markdown body
+            val sectionsToParse = mutableListOf<SectionInfo>()
             val updatedFileStates = mutableMapOf<String, FileState>()
 
             updatedFileStates[constantsPath] = FileState(constantsEtag, constantsSha)
@@ -315,17 +320,16 @@ open class FmhySync(
             for ((sec, res) in validSections) {
                 val path = "docs/${sec.file}"
                 val prevSha = state.files[path]?.sha256
-                val rawFile = File(rawDir, sanitizePath(path))
 
-                val (body, sha, etag) = when (res) {
-                    is FetchResult.Content -> Triple(res.body, res.sha256, res.etag)
-                    is FetchResult.NotModified -> Triple(rawFile.readText(), prevSha ?: "", res.etag)
-                    else -> Triple("", "", null)
+                val (sha, etag) = when (res) {
+                    is PageFetch.Saved -> res.sha256 to res.etag
+                    is FetchResult.NotModified -> (prevSha ?: "") to res.etag
+                    else -> "" to null
                 }
 
                 updatedFileStates[path] = FileState(etag, sha)
 
-                val fileChanged = (res is FetchResult.Content) && (sha != prevSha)
+                val fileChanged = (res is PageFetch.Saved) && (sha != prevSha)
                 val isNew = existingSections[sec.id] == null
                 val existingSec = existingSections[sec.id]
                 val titleOrOrdChanged = existingSec != null &&
@@ -333,7 +337,7 @@ open class FmhySync(
 
                 val needsParse = fileChanged || rentryChanged || isNew || titleOrOrdChanged || parserUpgraded
                 if (needsParse) {
-                    sectionsToParse.add(sec to body)
+                    sectionsToParse.add(sec)
                 }
             }
 
@@ -343,40 +347,44 @@ open class FmhySync(
                 "primary"
             }
 
-            // 6. Parse changed sections on Dispatchers.Default (in parallel)
+            // 6. Parse changed sections and compare them with the stored rows. Only the differences stay in memory.
             val b64Map = Base64Map(rentryText)
             val failedSections = mutableListOf<String>()
-            val parsedSections = mutableListOf<ParsedSection>()
+            val sectionDiffs = mutableListOf<EntryDiff>()
 
             if (sectionsToParse.isNotEmpty()) {
                 val totalToParse = sectionsToParse.size
                 onProgress(SyncProgress.Reading(0, totalToParse))
                 val parseDoneCount = AtomicInteger(0)
                 val parseLock = Any()
+                val parseSlots = Semaphore(PARSE_PARALLELISM)
                 val parseResults = coroutineScope {
-                    sectionsToParse.map { (sec, markdown) ->
+                    sectionsToParse.map { sec ->
                         async(Dispatchers.Default) {
-                            val res = try {
-                                val parsed = parser(sec, markdown, b64Map)
-                                sec to parsed
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                log("FmhySync: parse exception for ${sec.id}: ${e.message}")
-                                sec to null
+                            parseSlots.withPermit {
+                                val markdown = File(rawDir, sanitizePath("docs/${sec.file}")).readText()
+                                val parsed = try {
+                                    parser(sec, markdown, b64Map)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    log("FmhySync: parse exception for ${sec.id}: ${e.message}")
+                                    null
+                                }
+                                val diff = parsed?.let { diffSection(it, parserUpgraded) }
+                                synchronized(parseLock) {
+                                    val done = parseDoneCount.incrementAndGet()
+                                    onProgress(SyncProgress.Reading(done, totalToParse))
+                                }
+                                sec to diff
                             }
-                            synchronized(parseLock) {
-                                val done = parseDoneCount.incrementAndGet()
-                                onProgress(SyncProgress.Reading(done, totalToParse))
-                            }
-                            res
                         }
                     }.awaitAll()
                 }
 
-                for ((sec, parsed) in parseResults) {
-                    if (parsed != null) {
-                        parsedSections.add(parsed)
+                for ((sec, diff) in parseResults) {
+                    if (diff != null) {
+                        sectionDiffs.add(diff)
                     } else {
                         failedSections.add(sec.id)
                         val path = "docs/${sec.file}"
@@ -393,7 +401,7 @@ open class FmhySync(
             // 6b. Critical notes phase
             val notesResult = syncNotesPhase(
                 state = state,
-                parsedSections = parsedSections,
+                parsedNoteIds = sectionDiffs.flatMap { it.noteLinks }.map { it.noteId },
                 now = now,
                 primarySuccessCount = primarySuccessCount,
                 fallbackSuccessCount = fallbackSuccessCount,
@@ -401,13 +409,9 @@ open class FmhySync(
             updatedFileStates.putAll(notesResult.fileStates)
 
             // 7. Apply all changes in ONE DatasetStore transaction
-            // Before taking transaction lock: diff entries per section
-            val diffResult = computeSectionDiffs(parsedSections, parserUpgraded)
-            val totalAdded = diffResult.totalAdded
-            var totalRemoved = diffResult.totalRemoved
-            val totalUpdated = diffResult.totalUpdated
-            val changedHeadingsOrNotes = diffResult.changedHeadingsOrNotes
-            val sectionDiffs = diffResult.sectionDiffs
+            val totalAdded = sectionDiffs.sumOf { it.inserted.size }
+            var totalRemoved = sectionDiffs.sumOf { it.vanished.size }
+            val totalUpdated = sectionDiffs.sumOf { it.updated.size + it.moved.size }
 
             val absentSectionEntries = absentSections.associateWith { store.entriesForSection(it.id) }
             for (absent in absentSections) {
@@ -418,7 +422,7 @@ open class FmhySync(
             // A page that failed to parse keeps the old version, so the next sync tries again even if it is unchanged.
             val parserVersion = if (failedSections.isEmpty()) FmhyParser.PARSER_VERSION else state.parserVersion
 
-            val hasStructuralChanges = parsedSections.isNotEmpty() ||
+            val hasStructuralChanges = sectionDiffs.isNotEmpty() ||
                 absentSections.isNotEmpty() ||
                 unsafeChanged ||
                 siteListsChanged ||
@@ -464,7 +468,7 @@ open class FmhySync(
                     applyAbsentSections(conn, absentSections)
 
                     // B. Per changed section
-                    nextNum = applySectionDiffs(conn, parsedSections, sectionDiffs, nextNum, now)
+                    nextNum = applySectionDiffs(conn, sectionDiffs, nextNum, now)
 
                     // Critical notes apply & GC
                     applyCriticalNotes(conn, notesResult.upserts, notesResult.deletes)
@@ -507,7 +511,7 @@ open class FmhySync(
                     writeMeta(conn, currentVer, now, sourceHost)
                 }
                 val ms = System.currentTimeMillis() - saveStartMs
-                log("FmhySync: saving took $ms ms (+$totalAdded \u2212$totalRemoved ~$totalUpdated, ${parsedSections.size} sections, baseline=$baseline)")
+                log("FmhySync: saving took $ms ms (+$totalAdded \u2212$totalRemoved ~$totalUpdated, ${sectionDiffs.size} sections, baseline=$baseline)")
 
                 store.notifyChanged()
 
@@ -523,11 +527,11 @@ open class FmhySync(
                 saveState(newState)
 
                 val took = System.currentTimeMillis() - startMs
-                log("FmhySync: +$totalAdded \u2212$totalRemoved in ${parsedSections.size} sections ($took ms, $sourceHost)")
+                log("FmhySync: +$totalAdded \u2212$totalRemoved in ${sectionDiffs.size} sections ($took ms, $sourceHost)")
                 return@withContext SyncResult.Updated(
                     added = totalAdded,
                     removed = totalRemoved,
-                    changedSections = parsedSections.size,
+                    changedSections = sectionDiffs.size,
                     failedSections = failedSections,
                     tookMs = took,
                 )

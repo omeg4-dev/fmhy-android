@@ -19,6 +19,7 @@ import io.github.omeg4dev.fmhy.data.parse.Base64Map
 import io.github.omeg4dev.fmhy.data.parse.FmhyParser
 import io.github.omeg4dev.fmhy.data.parse.ParsedSection
 import io.github.omeg4dev.fmhy.data.parse.SectionInfo
+import io.github.omeg4dev.fmhy.data.parse.Sections
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -1476,6 +1477,42 @@ class FmhySyncTest {
         assertEquals(3, store.entriesForSection("audio").flatMap { it.extraLinks }.count { it.desc != null })
         assertEquals(0, store.changes().size)
         assertEquals(FmhyParser.PARSER_VERSION, linkSync(store, dir, 3000L).loadState().parserVersion)
+        store.close()
+    }
+
+    /** One new site at the top of a page must not keep old and new copies of every row below it in memory. */
+    @Test
+    fun rowsThatOnlyMoveKeepTheirContentAndAreNotNews() = runTest {
+        val before = """
+            # Audio Streaming
+            * ⭐ **[Star](https://star.com)** - Starred
+            * [Plain](https://plain.com) - Plain / [Extra](https://extra.com)
+        """.trimIndent()
+        val after = before.replace("# Audio Streaming\n", "# Audio Streaming\n* [New](https://new.com) - New\n")
+        val files = linkFiles().apply { put("/docs/audio.md", before) }
+        val (store, dir) = syncedByOldParser("moved", files)
+        linkSync(store, dir, 2000L).sync()
+        val old = store.entriesForSection("audio").associateBy { it.name }
+
+        files["/docs/audio.md"] = after
+        val sync = linkSync(store, dir, 3000L)
+        val audio = Sections.parse(sampleConstants).first { it.id == "audio" }
+        val diff = sync.diffSection(FmhyParser.parseSection(audio, after, Base64Map("")))
+        assertEquals(listOf("New"), diff.inserted.map { it.name })
+        assertEquals(0, diff.updated.size)
+        assertEquals(listOf(old.getValue("Star").id, old.getValue("Plain").id), diff.moved.map { it.id })
+        assertTrue(diff.moved.all { it.extraLinksJson == null })
+
+        val res = sync.sync() as SyncResult.Updated
+        assertEquals(1 to 0, res.added to res.removed)
+        val entries = store.entriesForSection("audio").sortedBy { it.ord }
+        assertEquals(listOf("New", "Star", "Plain"), entries.map { it.name })
+        for (entry in entries.drop(1)) {
+            val was = old.getValue(entry.name)
+            assertEquals(was.copy(ord = entry.ord, line = entry.line, lastChanged = 3000L), entry)
+        }
+        assertNotNull(entries[1].starredAt)
+        assertEquals(listOf("New"), store.changes().map { it.name })
         store.close()
     }
 }

@@ -6,7 +6,7 @@ import io.github.omeg4dev.fmhy.data.parse.SectionInfo
 import io.github.omeg4dev.fmhy.data.parse.SiteLists
 import io.github.omeg4dev.fmhy.data.parse.UnsafeList
 
-internal fun upsertSections(conn: SQLiteConnection, validSections: List<Pair<SectionInfo, FetchResult>>) {
+internal fun upsertSections(conn: SQLiteConnection, validSections: List<Pair<SectionInfo, PageFetch>>) {
     // C. Update sections table
     val sqlUpsertSection = """
         INSERT INTO sections (id, title, description, file, ord)
