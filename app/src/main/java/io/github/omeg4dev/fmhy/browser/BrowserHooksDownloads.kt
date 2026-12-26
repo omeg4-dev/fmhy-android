@@ -83,7 +83,7 @@ internal fun DefaultBrowserHooks.onDownloadStartImpl(
             .getOrElse { runCatching { app.container.settingsRepository.checkPrefs.first().fmhyDownloadStatus }.getOrDefault(true) }
 
         val sourceStatus = if (fmhyEnabled && sg != null && fileVerdict != null) {
-            val wikiDateMs = datasetStore?.meta()?.get("last_sync")?.toLongOrNull()
+            val wikiDateMs = datasetStore?.meta()?.let { DownloadSourceStatus.wikiDateMs(it) }
             val pageHost = referer?.let { DownloadRequest.hostOf(it) }
             DownloadSourceStatus.from(
                 fileVerdict = fileVerdict,
@@ -184,7 +184,7 @@ fun DefaultBrowserHooks.offerPastedLink(context: Context, url: String, isPrivate
             .getOrElse { runCatching { app.container.settingsRepository.checkPrefs.first().fmhyDownloadStatus }.getOrDefault(true) }
 
         val sourceStatus = if (fmhyEnabled && sg != null && fileVerdict != null) {
-            val wikiDateMs = datasetStore?.meta()?.get("last_sync")?.toLongOrNull()
+            val wikiDateMs = datasetStore?.meta()?.let { DownloadSourceStatus.wikiDateMs(it) }
             DownloadSourceStatus.from(
                 fileVerdict = fileVerdict,
                 pageVerdict = null,

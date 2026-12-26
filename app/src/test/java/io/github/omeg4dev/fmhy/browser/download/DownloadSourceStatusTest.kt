@@ -348,4 +348,20 @@ class DownloadSourceStatusTest {
         val dateMs = LocalDate.of(2026, Month.OCTOBER, 23).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         assertEquals("FMHY data from 23 Oct", DownloadSourceText.dateLabel(dateMs, ZoneOffset.UTC))
     }
+
+    @Test
+    fun wikiDateIsReadFromTheStoredSeconds() {
+        val seconds = LocalDate.of(2026, Month.OCTOBER, 23).atStartOfDay(ZoneOffset.UTC).toEpochSecond()
+        val dateMs = DownloadSourceStatus.wikiDateMs(mapOf("last_sync" to seconds.toString()))
+        assertEquals("FMHY data from 23 Oct", DownloadSourceText.dateLabel(dateMs, ZoneOffset.UTC))
+        assertNull(DownloadSourceStatus.wikiDateMs(emptyMap()))
+    }
+
+    @Test
+    fun downloadsSavedWithSecondsShowTheRightDate() {
+        val seconds = LocalDate.of(2026, Month.OCTOBER, 23).atStartOfDay(ZoneOffset.UTC).toEpochSecond()
+        val saved = """{"kind":"LISTED","isMirror":false,"fileHost":"a.com","differs":false,"fileKind":"LISTED","wikiDateMs":$seconds}"""
+        val status = DownloadSourceStatus.fromJson(saved)
+        assertEquals("FMHY data from 23 Oct", DownloadSourceText.dateLabel(status?.wikiDateMs, ZoneOffset.UTC))
+    }
 }

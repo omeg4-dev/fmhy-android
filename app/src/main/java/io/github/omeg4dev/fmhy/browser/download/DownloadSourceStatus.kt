@@ -11,6 +11,11 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+private const val MS_PER_SECOND = 1000L
+
+/** March 1973 in milliseconds; as seconds it is far in the future, so smaller values must be seconds. */
+private const val FIRST_PLAUSIBLE_MS = 100_000_000_000L
+
 enum class SourceKind {
     STARRED,
     LISTED,
@@ -68,6 +73,9 @@ data class DownloadSourceStatus(
             SafetyStatus.SEARCH_ENGINE,
             SafetyStatus.INVALID -> SourceKind.NOT_LISTED
         }
+
+        /** When the wiki data in the store was fetched. The dataset's meta table stores seconds. */
+        fun wikiDateMs(meta: Map<String, String>): Long? = meta["last_sync"]?.toLongOrNull()?.times(MS_PER_SECOND)
 
         fun from(
             fileVerdict: Verdict,
@@ -141,7 +149,8 @@ data class DownloadSourceStatus(
                     fileKind = fileKind,
                     pageKind = pageKind,
                     entryId = dto.entryId,
-                    wikiDateMs = dto.wikiDateMs,
+                    // Downloads saved up to 1.5.3 have seconds here.
+                    wikiDateMs = dto.wikiDateMs?.let { if (it < FIRST_PLAUSIBLE_MS) it * MS_PER_SECOND else it },
                     lookalikeOf = dto.lookalikeOf,
                 )
             } catch (_: Throwable) {
