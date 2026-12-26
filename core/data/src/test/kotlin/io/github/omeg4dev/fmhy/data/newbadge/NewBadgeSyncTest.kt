@@ -6,6 +6,7 @@ import io.github.omeg4dev.fmhy.data.DatasetStoreTest
 import io.github.omeg4dev.fmhy.data.sync.FileState
 import io.github.omeg4dev.fmhy.data.sync.SyncState
 import java.io.File
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
@@ -33,6 +34,10 @@ class NewBadgeSyncTest {
     private val client = OkHttpClient()
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private var now = 1_800_000_000L
+
+    /** The store drops marks older than 30 days, so its "today" has to match the dates in the fixtures. */
+    private val today = LocalDate.of(2026, 11, 20)
+    private fun badgeStore(dir: File) = NewBadgeStore(dir, clock = { today })
 
     @Before
     fun setUp() {
@@ -86,7 +91,7 @@ class NewBadgeSyncTest {
     fun emptySections_returnsFailedNoSections() = runTest {
         val dir = tempFolder.newFolder()
         val emptyStore = DatasetStoreTest.createSampleDb(tempFolder.newFile("empty.db"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         val s = sync(emptyStore, dir, badgeStore)
 
         val result = s.sync(force = true)
@@ -97,7 +102,7 @@ class NewBadgeSyncTest {
     fun throttle_returnsSkipped_whenWithin1800Seconds() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         writeSyncState(dir, mapOf("docs/audio.md" to "sha1"))
         server.enqueue(MockResponse.Builder().body(badgeHtml("https://example.com/site", "2026-11-20")).build())
 
@@ -120,7 +125,7 @@ class NewBadgeSyncTest {
     fun mdShaTrigger_unchangedMd_noRequest() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         writeSyncState(dir, mapOf("docs/audio.md" to "sha1"))
 
         server.enqueue(MockResponse.Builder().body(badgeHtml("https://example.com/site", "2026-11-20")).build())
@@ -141,7 +146,7 @@ class NewBadgeSyncTest {
     fun mdShaTrigger_changedMd_fetchesPage() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         writeSyncState(dir, mapOf("docs/audio.md" to "sha1"))
 
         server.enqueue(MockResponse.Builder().body(badgeHtml("https://example.com/old", "2026-11-19")).build())
@@ -167,7 +172,7 @@ class NewBadgeSyncTest {
     fun dirtyRetryRule_sameBodyAfterMdChangeRetriedUpTo3TimesThenClean() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         val sameHtml = badgeHtml("https://example.com/item", "2026-11-18")
 
         // Initial fetch with sha1
@@ -212,7 +217,7 @@ class NewBadgeSyncTest {
     fun dirtyRetryRule_bodyChangesDuringRetry_becomesCleanImmediately() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         val initialHtml = badgeHtml("https://example.com/initial", "2026-11-17")
 
         writeSyncState(dir, mapOf("docs/audio.md" to "sha1"))
@@ -241,7 +246,7 @@ class NewBadgeSyncTest {
     fun zeroMarksKeepsOldMarks() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         writeSyncState(dir, mapOf("docs/audio.md" to "sha1"))
 
         // Initial fetch with 1 mark
@@ -266,7 +271,7 @@ class NewBadgeSyncTest {
     fun httpError_keepsMarksAndOldMdSha() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         writeSyncState(dir, mapOf("docs/audio.md" to "sha1"))
 
         server.enqueue(MockResponse.Builder().body(badgeHtml("https://example.com/site", "2026-11-18")).build())
@@ -290,7 +295,7 @@ class NewBadgeSyncTest {
     fun oversizeBody_keepsMarksAndRetries() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         writeSyncState(dir, mapOf("docs/audio.md" to "sha1"))
 
         // Limit is 100 bytes, response is 500 bytes
@@ -307,7 +312,7 @@ class NewBadgeSyncTest {
     fun oneFailingPageDoesNotBlockOthers() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md", "video" to "video.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         writeSyncState(dir, mapOf("docs/audio.md" to "shaA", "docs/video.md" to "shaV"))
 
         server.dispatcher = object : Dispatcher() {
@@ -335,7 +340,7 @@ class NewBadgeSyncTest {
     fun pageSetFollowsStoreSections_prunesObsoletePages() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
 
         // Seed state with obsolete page
         val initialState = NewBadgeState(
@@ -362,7 +367,7 @@ class NewBadgeSyncTest {
     fun requestHeaders_includeUserAgentAndAccept() = runTest {
         val dir = tempFolder.newFolder()
         val store = createStore(listOf("audio" to "audio.md"))
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
         server.enqueue(MockResponse.Builder().body(badgeHtml("https://example.com/site", "2026-11-20")).build())
 
         val s = sync(store, dir, badgeStore)
@@ -378,7 +383,7 @@ class NewBadgeSyncTest {
         val dir = tempFolder.newFolder()
         val sections = (1..8).map { "sec$it" to "sec$it.md" }
         val store = createStore(sections)
-        val badgeStore = NewBadgeStore(dir)
+        val badgeStore = badgeStore(dir)
 
         val activeRequests = AtomicInteger(0)
         val maxObserved = AtomicInteger(0)
