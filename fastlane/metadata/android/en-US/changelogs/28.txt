@@ -1,0 +1,4 @@
+- The first sync no longer runs out of memory on phones with little memory
+- Numbers and links inside a description open their own page
+- Categories that lead to another page name it and open it in one tap
+- Downloads show the real date of the FMHY data
