@@ -316,7 +316,13 @@ class DefaultAppContainer(
 
     override val crossLinks: StateFlow<CrossLinks?> by lazy {
         datasetStore.changes
-            .map { if (datasetStore.isAvailable) CrossLinks(datasetStore.allHeadings()) else null }
+            .map {
+                if (datasetStore.isAvailable) {
+                    CrossLinks(datasetStore.allHeadings(), datasetStore.sections().associate { it.id to it.title })
+                } else {
+                    null
+                }
+            }
             .flowOn(Dispatchers.IO)
             .stateIn(appScope, SharingStarted.Eagerly, null)
     }

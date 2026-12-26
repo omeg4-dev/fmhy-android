@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -106,6 +107,8 @@ import androidx.core.net.toUri
 import io.github.omeg4dev.fmhy.FmhyApp
 import io.github.omeg4dev.fmhy.ui.common.UnsafeWarningDialog
 import io.github.omeg4dev.fmhy.ui.common.CriticalNoteDialog
+import io.github.omeg4dev.fmhy.ui.common.LocalCrossLinks
+import io.github.omeg4dev.fmhy.ui.common.SectionNamePrefs
 import io.github.omeg4dev.fmhy.ui.common.rememberLinkOpener as rememberAppContainerLinkOpener
 
 @Composable
@@ -133,6 +136,7 @@ private fun rememberLinkOpener(): (String) -> Unit {
 @Composable
 fun HeadingHeader(
     heading: Heading,
+    modifier: Modifier = Modifier,
     isHighlighted: Boolean = false,
     isFirstItem: Boolean = false,
     entryCount: Int? = null,
@@ -140,7 +144,7 @@ fun HeadingHeader(
     flag: String? = null,
     sectionId: String? = null,
     onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
+    redirectLabel: String? = null,
 ) {
     val (splitTitle, url) = remember(heading.title) { CrossLinks.splitLinkTitle(heading.title) }
     val effectiveFlag = flag ?: if (heading.level == 1) flagFor(sectionId, heading.title) else null
@@ -208,17 +212,20 @@ fun HeadingHeader(
                                     )
                                 }
                             }
-                            if (entryCount != null) {
+                            val pillText = redirectLabel ?: entryCount?.let { "$it sites" }
+                            if (pillText != null) {
                                 Spacer(Modifier.height(8.dp))
                                 Surface(
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                                     shape = CircleShape,
                                 ) {
                                     Text(
-                                        text = "$entryCount sites",
+                                        text = pillText,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                     )
                                 }
@@ -561,6 +568,7 @@ fun SubsectionLine(
     showFollowBell: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val crossLinks = LocalCrossLinks.current
     val activeIndex = if (selectedIndex in categories.indices) selectedIndex else 0
     val currentCategory = categories.getOrNull(activeIndex)
     val currentCleanTitle = currentCategory?.let { CrossLinks.splitLinkTitle(it.heading.title).first }.orEmpty()
@@ -681,11 +689,16 @@ fun SubsectionLine(
 
                     Spacer(modifier = Modifier.width(16.dp))
 
+                    val redirect = remember(category, crossLinks, SectionNamePrefs.websiteNames) {
+                        categoryRedirect(category, crossLinks)
+                    }
                     Text(
-                        text = "${category.entryCount} sites",
+                        text = redirect?.shortLabel ?: "${category.entryCount} sites",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 160.dp),
                     )
                 }
             }
@@ -803,6 +816,7 @@ fun JumpToHeadingBottomSheet(
     onLongClickCategory: ((Category) -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val crossLinks = LocalCrossLinks.current
 
     val outlineItems = remember(categories) {
         buildList {
@@ -937,11 +951,18 @@ fun JumpToHeadingBottomSheet(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
+                                val redirect = remember(category, crossLinks, SectionNamePrefs.websiteNames) {
+                                    categoryRedirect(category, crossLinks)
+                                }
                                 Text(
-                                    text = "${category.entryCount} sites",
+                                    text = redirect?.shortLabel ?: "${category.entryCount} sites",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = countColor,
-                                    modifier = Modifier.padding(start = 8.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .padding(start = 8.dp)
+                                        .widthIn(max = 160.dp),
                                 )
                             }
                         }

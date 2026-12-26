@@ -97,8 +97,10 @@ import io.github.omeg4dev.fmhy.nav.LocalAppNav
 import io.github.omeg4dev.fmhy.nav.LocalBottomBarPadding
 import io.github.omeg4dev.fmhy.ui.common.CrossfadeContent
 import io.github.omeg4dev.fmhy.ui.common.EntryRow
+import io.github.omeg4dev.fmhy.ui.common.LocalCrossLinks
 import io.github.omeg4dev.fmhy.ui.common.LocalSnackbarHost
 import io.github.omeg4dev.fmhy.ui.common.LocalWebsiteStyle
+import io.github.omeg4dev.fmhy.ui.common.SectionNamePrefs
 import io.github.omeg4dev.fmhy.ui.common.displayTitle
 import io.github.omeg4dev.fmhy.ui.common.sectionDisplayTitle
 import io.github.omeg4dev.fmhy.ui.common.SkeletonRows
@@ -140,6 +142,7 @@ fun SectionScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val bottomBarPadding = LocalBottomBarPadding.current
     val linkOpener = rememberLinkOpener(container, onShowSnackbar)
+    val crossLinks = LocalCrossLinks.current
 
     val listState = rememberLazyListState()
     val bottomBarController = LocalBottomBarController.current
@@ -360,10 +363,20 @@ fun SectionScreen(
         }
     }
 
+    val openRedirect: (Category) -> Boolean = { category ->
+        val redirect = categoryRedirect(category, crossLinks)
+        if (redirect == null) {
+            false
+        } else {
+            redirect.navKey(state.layout)?.let { nav.push(it) } ?: linkOpener.openUrl(redirect.url)
+            true
+        }
+    }
+
     val selectCategory: (Int) -> Unit = { index ->
         bottomBarController.show()
         val category = state.structure.categories.getOrNull(index)
-        if (category != null) {
+        if (category != null && !openRedirect(category)) {
             val targetIdx = state.items.indexOfFirst {
                 it is SectionItem.HeadingItem && it.heading.id == category.heading.id
             }
@@ -831,12 +844,19 @@ fun SectionScreen(
                                     flagFor(state.section?.id ?: viewModel.sectionId, category.heading.title)
                                 }
                                 val titleWithFlag = if (flag != null) "$flag $splitTitle" else splitTitle
-                                val supportingText = remember(category) {
-                                    val subNames = category.subHeadings.take(3).map { CrossLinks.splitLinkTitle(it.title).first }
-                                    if (subNames.isNotEmpty()) {
-                                        "${category.entryCount} sites · " + subNames.joinToString(", ")
+                                val redirect = remember(category, crossLinks, SectionNamePrefs.websiteNames) {
+                                    categoryRedirect(category, crossLinks)
+                                }
+                                val supportingText = remember(category, redirect) {
+                                    if (redirect != null) {
+                                        redirect.longLabel
                                     } else {
-                                        "${category.entryCount} sites"
+                                        val subNames = category.subHeadings.take(3).map { CrossLinks.splitLinkTitle(it.title).first }
+                                        if (subNames.isNotEmpty()) {
+                                            "${category.entryCount} sites · " + subNames.joinToString(", ")
+                                        } else {
+                                            "${category.entryCount} sites"
+                                        }
                                     }
                                 }
 
@@ -869,12 +889,14 @@ fun SectionScreen(
                                         .enterStaggerOrdered(entrance)
                                         .combinedClickable(
                                             onClick = {
-                                                nav.push(
-                                                    CategoryNavKey(
-                                                        sectionId = state.section?.id ?: viewModel.sectionId,
-                                                        categoryHeadingId = category.heading.id,
+                                                if (!openRedirect(category)) {
+                                                    nav.push(
+                                                        CategoryNavKey(
+                                                            sectionId = state.section?.id ?: viewModel.sectionId,
+                                                            categoryHeadingId = category.heading.id,
+                                                        )
                                                     )
-                                                )
+                                                }
                                             },
                                             onLongClick = if (isNsfw) {
                                                 null
@@ -943,22 +965,24 @@ fun SectionScreen(
                                     }
                                     when (item) {
                                         is SectionItem.HeadingItem -> {
-                                            val entryCount = remember(state.structure.categories, item.heading.id) {
-                                                state.structure.categories.firstOrNull { it.heading.id == item.heading.id }?.entryCount
-                                            }
                                             val catIndex = remember(state.structure.categories, item.heading.id) {
                                                 state.structure.categories.indexOfFirst { it.heading.id == item.heading.id }.takeIf { it >= 0 }
+                                            }
+                                            val category = catIndex?.let { state.structure.categories[it] }
+                                            val redirect = remember(category, crossLinks, SectionNamePrefs.websiteNames) {
+                                                category?.let { categoryRedirect(it, crossLinks) }
                                             }
                                              HeadingHeader(
                                                  heading = item.heading,
                                                  isHighlighted = item.heading.id == highlightedHeadingId,
                                                  isFirstItem = index == 0,
-                                                 entryCount = entryCount,
+                                                 entryCount = category?.entryCount,
                                                 onOpenUrl = { linkOpener.openUrl(it) },
                                                  sectionId = state.section?.id ?: viewModel.sectionId,
                                                 onLongClick = if (!isNsfw && catIndex != null) {
                                                      { actionsMenuCategoryIndex = catIndex }
                                                  } else null,
+                                                redirectLabel = redirect?.longLabel,
                                              )
                                         }
                                         is SectionItem.EntryItem -> {
@@ -1095,10 +1119,12 @@ fun SectionScreen(
         screen()
     }
 
-    val onOutlineSelect: (Heading) -> Unit = { heading ->
+    val onOutlineSelect: (Heading) -> Unit = outlineSelect@{ heading ->
         showJumpBottomSheet = false
         showOnThisPage = false
         bottomBarController.show()
+        val redirectCat = state.structure.categories.firstOrNull { it.heading.id == heading.id }
+        if (redirectCat != null && openRedirect(redirectCat)) return@outlineSelect
         if (state.layout == SectionLayout.CATEGORIES) {
             val categoryHeadingId = findCategoryHeadingId(state.structure, heading.id)
             if (categoryHeadingId != null) {

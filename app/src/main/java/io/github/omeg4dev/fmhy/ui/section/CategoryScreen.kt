@@ -59,6 +59,7 @@ import io.github.omeg4dev.fmhy.LegendNavKey
 import io.github.omeg4dev.fmhy.LocalBottomBarController
 import io.github.omeg4dev.fmhy.browser.BoundsHolder
 import io.github.omeg4dev.fmhy.browser.OriginBounds
+import io.github.omeg4dev.fmhy.data.SectionLayout
 import io.github.omeg4dev.fmhy.data.link.CrossLinks
 import io.github.omeg4dev.fmhy.data.model.Heading
 import io.github.omeg4dev.fmhy.data.nsfw.NSFW_CHECKPOINT_URL
@@ -71,7 +72,9 @@ import io.github.omeg4dev.fmhy.nav.LocalAppNav
 import io.github.omeg4dev.fmhy.nav.LocalBottomBarPadding
 import io.github.omeg4dev.fmhy.ui.common.CrossfadeContent
 import io.github.omeg4dev.fmhy.ui.common.EntryRow
+import io.github.omeg4dev.fmhy.ui.common.LocalCrossLinks
 import io.github.omeg4dev.fmhy.ui.common.LocalSnackbarHost
+import io.github.omeg4dev.fmhy.ui.common.SectionNamePrefs
 import io.github.omeg4dev.fmhy.ui.common.SkeletonRows
 import io.github.omeg4dev.fmhy.ui.common.SwipeToSave
 import io.github.omeg4dev.fmhy.ui.common.UnsafeWarningDialog
@@ -109,7 +112,18 @@ fun CategoryScreen(
     val bottomBarPadding = LocalBottomBarPadding.current
     val bottomBarController = LocalBottomBarController.current
     val linkOpener = rememberLinkOpener(container, onShowSnackbar)
+    val crossLinks = LocalCrossLinks.current
     val websiteStyle = LocalWebsiteStyle.current
+
+    val openRedirect: (Category) -> Boolean = { cat ->
+        val redirect = categoryRedirect(cat, crossLinks)
+        if (redirect == null) {
+            false
+        } else {
+            redirect.navKey(SectionLayout.CATEGORIES)?.let { nav.push(it) } ?: linkOpener.openUrl(redirect.url)
+            true
+        }
+    }
 
     val listState = rememberLazyListState()
     val entrance = rememberListEntrance(key.categoryHeadingId)
@@ -543,12 +557,16 @@ fun CategoryScreen(
                             ) {
                                 when (item) {
                                     is SectionItem.HeadingItem -> {
+                                        val isCategoryHeading = !isOverview && category != null && item.heading.id == category.heading.id
                                         val entryCount = remember(category, overviewEntryCount, isOverview, item.heading.id) {
                                             when {
-                                                !isOverview && category != null && item.heading.id == category.heading.id -> category.entryCount
+                                                isCategoryHeading -> category.entryCount
                                                 isOverview && item.heading.id == "__overview" -> overviewEntryCount
                                                 else -> null
                                             }
+                                        }
+                                        val redirectLabel = remember(isCategoryHeading, category, crossLinks, SectionNamePrefs.websiteNames) {
+                                            if (isCategoryHeading) categoryRedirect(category, crossLinks)?.longLabel else null
                                         }
                                         HeadingHeader(
                                             heading = item.heading,
@@ -557,6 +575,7 @@ fun CategoryScreen(
                                             entryCount = entryCount,
                                             onOpenUrl = { linkOpener.openUrl(it) },
                                             sectionId = key.sectionId,
+                                            redirectLabel = redirectLabel,
                                         )
                                     }
                                     is SectionItem.EntryItem -> {
@@ -633,9 +652,11 @@ fun CategoryScreen(
                 bottomBarController.show()
                 onBack()
             },
-            onSelectHeading = { heading ->
+            onSelectHeading = onSelect@{ heading ->
                 showJumpBottomSheet = false
                 bottomBarController.show()
+                val redirectCat = state.structure.categories.firstOrNull { it.heading.id == heading.id }
+                if (redirectCat != null && openRedirect(redirectCat)) return@onSelect
                 val targetCategoryHeadingId = findCategoryHeadingId(state.structure, heading.id)
                 if (targetCategoryHeadingId == key.categoryHeadingId) {
                     val targetIdx = displayItems.indexOfFirst {

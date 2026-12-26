@@ -9,7 +9,10 @@ data class LinkTarget(val sectionId: String, val headingId: String?)
  * FMHY cross-references: headings written as `[Label](url)` and entries that link to another
  * FMHY page (old reddit wiki or fmhy.net) instead of a site.
  */
-class CrossLinks(headings: List<Heading>) {
+class CrossLinks(
+    headings: List<Heading>,
+    private val sectionTitles: Map<String, String> = emptyMap(),
+) {
 
     private val sectionIds: Set<String> = headings.mapTo(HashSet()) { it.sectionId }
     private val byNormalizedTitle: Map<String, Map<String, Heading>> = headings
@@ -23,9 +26,23 @@ class CrossLinks(headings: List<Heading>) {
         .mapValues { (_, list) -> list.reversed().associateBy { it.anchor.lowercase() } }
     private val headingById: Map<String, Heading> = headings.associateBy { it.id }
 
+    /** Wiki title of [sectionId], or null when unknown. */
+    fun sectionTitle(sectionId: String): String? = sectionTitles[sectionId]
+
     /** Plain title of the heading [target] points to, or null when it points at a section top. */
     fun headingTitle(target: LinkTarget): String? =
         target.headingId?.let { headingById[it] }?.let { splitLinkTitle(it.title).first }
+
+    /** Heading of the category page containing [target], or null when it points at a section top or unknown heading. */
+    fun owningCategory(target: LinkTarget): Heading? {
+        var current = target.headingId?.let { headingById[it] } ?: return null
+        val visited = HashSet<String>()
+        while (visited.add(current.id)) {
+            val parentId = current.parentId ?: return current
+            current = headingById[parentId] ?: return null
+        }
+        return null
+    }
 
     /** The in-app target of [url], or null when it is not an FMHY page the dataset contains. */
     fun resolve(url: String): LinkTarget? {
